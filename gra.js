@@ -45,6 +45,7 @@ const MINT_HEAL = 35;    // o ile miętówka zbija mdłości
 const DOOR_HEAL = 25;    // o ile spadają mdłości na przystanku (otwarte drzwi, świeże powietrze)
 const WRONG_WINDOW = 8;  // w ilu sekundach dwa psiknięcia niewinnych kończą się kłótnią
 const ARGUE_T = 2;       // ile sekund kłótnia trzyma bohatera w miejscu
+const ANNOUNCE_T = 4;    // ile sekund przed przystankiem gong i zapowiedź na wyświetlaczu
 const MUSIC_UP = .3;     // jaką część przyspieszenia gry dostaje muzyka (1 = tyle samo co gra, 0 = stałe tempo)
 
 const STOPS = ['Plac Wspólnego Oddechu', 'Rondo Wstydu', 'Aleja Antyperspirantów', 'Dworzec Pachowy',
@@ -324,6 +325,12 @@ function goDo(x, what) {
 }
 // ustąp miejsca Pani Halince: idzie usiąść i przez chwilę nie zamyka okien
 // na przystanku (drzwi otwarte) można Panią Halinkę grzecznie wyprosić; wraca po kilku przystankach
+// kogo da się wyprosić, gdy otworzą się drzwi (nie tego, kto wsiadł na tym samym przystanku)
+function doorsHint() {
+  const B = S.babcia, D = S.dog;
+  const h = B && !B.justIn && (B.mode === 'walk' || B.mode === 'sit'), d = D && !D.justIn && D.mode !== 'out';
+  return h && d ? 'WYPROŚ PANIĄ HALINKĘ I WYPROWADŹ PIKUSIA' : h ? 'MOŻNA WYPROSIĆ PANIĄ HALINKĘ' : d ? 'MOŻNA WYPROWADZIĆ PIKUSIA' : '';
+}
 function babciaAct() {
   const B = S.babcia;
   if (!B || B.mode === 'out' || B.mode === 'toSeat') return;
@@ -632,16 +639,20 @@ function update(dt) {
     }
   } else {
     S.stopT -= dt;
+    if (!S.announced && S.stopT < ANNOUNCE_T) {           // zapowiedź: gong, mrugający wyświetlacz, podpowiedź
+      S.announced = true; sfx.gong();
+      const hint = doorsHint(); if (hint) pop('ZARAZ PRZYSTANEK: ' + hint, true);
+    }
     if (!S.shelterSet && S.stopT < 3) {                  // wiata przystanku: ustaw ją tam, gdzie autobus się zatrzyma
       S.shelterSet = true;
       S.shelterX = (S.scroll + S.stopT * 45 * S.speed + 30 * Math.min(2.3, 1 + (S.stop + 1) * .12)) * NEARF + 170;
     }
     if (S.stopT <= 0) {
-      S.stop++; S.halt = S.stop === STOPS.length - 1 ? 3.5 : 2.6; S.swapped = false;
+      S.stop++; S.halt = S.stop === STOPS.length - 1 ? 3.5 : 2.6; S.swapped = false; S.announced = false;
       S.speed = Math.min(2.3, 1 + S.stop * .12);
       music.rate(musicRate());
       sfx.bell(); sfx.hiss();
-      banner(STOPS[S.stop % STOPS.length]);
+      const dh = doorsHint(); banner(STOPS[S.stop % STOPS.length], dh ? 'DRZWI OTWARTE: ' + dh : '');
       if (S.nausea > 1) { S.nausea = Math.max(0, S.nausea - DOOR_HEAL); setTimeout(() => pop('ŚWIEŻE POWIETRZE'), 700); }
       if (S.straz) {                                     // przyjechała straż miejska: zabiera to, co zgłoszono
         const k = S.straz.kind; S.straz = null; sfx.siren();
@@ -1490,7 +1501,7 @@ const CARDS = [
     draw() { const L = look('kuba'); person(L, { pose: 'hold', item: 'kebab', eat: true, face: 'eat' }); stinkLines(100, geo({ look: L, sit: false }).hy + 8, [-1, 1], '#ffb84a', '#6a3410', false); } },
   { name: 'CZYTAJĄCY', desc: 'Kto czyta, nie śmierdzi. Nie psikaj go!', r: [74, 60],
     draw() { outlined(52, 60, () => seatArt(100, false)); person(look('borys'), { sit: true, pose: 'hold', item: 'book', face: 'read' }); } },
-  { name: 'PANI HALINKA', desc: 'Laską zamyka lufciki. Zgoń Wieśka z fotela i ją posadź.', r: [74, 77],
+  { name: 'PANI HALINKA', desc: 'Laską zamyka lufciki. Posadź ją (najpierw zgoń Wieśka) albo wyproś na przystanku.', r: [74, 77],
     draw() { S.babcia = { mode: 'walk', x: 100, dir: 1, hook: 0, hk: 0 }; drawBabcia(); } },
   { name: 'WIESIEK', desc: 'Zajął miejsce dla seniora. Gdy wstanie, chodzi i śmierdzi: psiknij.', r: [74, 60],
     draw() { outlined(52, FY - 110, () => wiesiekArt(100, FY, false, false, Math.floor(S.time * 6) % 2)); stinkLines(101, FY - 50, [-1, 1], '#c8ff3a', '#2f4a0a', false); } },
@@ -1816,14 +1827,15 @@ function hud() {
   const dogOn = !!(S.dog && S.dog.mode !== 'out');
   const stopOn = dogOn && !PH.open; if (hudCache.dog !== stopOn) { hudCache.dog = stopOn; $('stopB').hidden = !stopOn; }
   setT('mints', 'MIĘTÓWKI ' + '●'.repeat(S.mints) + '○'.repeat(MINTS - S.mints));
-  setT('led', S.reqHalt ? `${S.line} ▸ POSTÓJ NA ŻĄDANIE` : S.halt > 0 ? `${S.line} ▸ ${STOPS[S.stop % STOPS.length].toUpperCase()}` : `${S.line} ▸ NASTĘPNY: ${nextStop().toUpperCase()}`);
+  setT('led', S.reqHalt ? `${S.line} ▸ POSTÓJ NA ŻĄDANIE` : S.halt > 0 ? `${S.line} ▸ ${STOPS[S.stop % STOPS.length].toUpperCase()}` : S.announced ? `${S.line} ▸ ZARAZ: ${nextStop().toUpperCase()}` : `${S.line} ▸ NASTĘPNY: ${nextStop().toUpperCase()}`);
+  const soon = !!S.announced && !(S.halt > 0); if (hudCache.soon !== soon) { hudCache.soon = soon; $('led').classList.toggle('soon', soon); }
   const n = Math.round(clamp(S.nausea, 0, 100));
   if (hudCache.n !== n) { hudCache.n = n; $('barI').style.width = n + '%'; $('bar').classList.toggle('hot', n > 66); }
 }
 let popTimer;
-function pop(t) { const e = $('pop'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(popTimer); popTimer = setTimeout(() => e.classList.remove('on'), 950); }
+function pop(t, long = false) { const e = $('pop'); e.textContent = t; e.classList.remove('on'); e.classList.toggle('long', long); void e.offsetWidth; e.classList.add('on'); clearTimeout(popTimer); popTimer = setTimeout(() => e.classList.remove('on'), long ? 2600 : 950); }
 let bannerTimer;
-function banner(t) { $('bannerT').textContent = t.toUpperCase(); $('banner').classList.add('on'); clearTimeout(bannerTimer); bannerTimer = setTimeout(() => $('banner').classList.remove('on'), 2600); }
+function banner(t, hint = '') { $('bannerT').textContent = t.toUpperCase(); $('bannerH').textContent = hint; $('banner').classList.add('on'); clearTimeout(bannerTimer); bannerTimer = setTimeout(() => $('banner').classList.remove('on'), 2600); }
 
 /* ---------- dźwięk ---------- */
 let AC, master, sfxG, musG, noise, muted = false;
@@ -1856,6 +1868,7 @@ const sfx = {
   buzz() { if (!ac()) return; const t = AC.currentTime; osc('square', 82, t, .25, .09); osc('square', 87, t, .25, .07); },
   warn() { if (!ac()) return; osc('square', 1500, AC.currentTime, .035, .025); },
   cough() { if (!ac()) return; const t = AC.currentTime; nz(t, .11, .5, 'bandpass', 520, 1.5); nz(t + .16, .13, .45, 'bandpass', 460, 1.5); },
+  gong() { if (!ac()) return; const t = AC.currentTime; osc('sine', midi(79), t, .7, .13); osc('triangle', midi(79), t, .3, .03); osc('sine', midi(75), t + .4, 1, .13); osc('triangle', midi(75), t + .4, .4, .03); },
   bell() { if (!ac()) return; const t = AC.currentTime; for (const k of [0, .28]) { osc('triangle', 1318, t + k, .5, .1); osc('square', 2637, t + k, .15, .02); } },
   hiss() { if (!ac()) return; const t = AC.currentTime + .5; nz(t, .9, .18, 'highpass', 1800, 1, sfxG, .01); },
   wah() { if (!ac()) return; const t = AC.currentTime; [392, 370, 349].forEach((f, i) => osc('square', f, t + i * .32, .3, .07, sfxG, f * .97)); osc('square', 330, t + .96, .9, .07, sfxG, 300); nz(t, .7, .25, 'bandpass', 2500, 8); },

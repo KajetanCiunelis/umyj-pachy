@@ -63,6 +63,11 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 .banner.on{opacity:1}
 .banner small{display:block;font-size:1.6cqw;color:#ffd84a;margin-bottom:1cqw}
 .banner b{font-size:3cqw;font-weight:400}
+.banner span{display:block;font-size:1.6cqw;color:#9ccc3c;margin-top:1cqw}
+.banner span:empty{display:none}
+.pop.on.long{animation:pop 2.5s steps(10) forwards}
+.led.soon{border-color:#ffa31a;animation:ledb .5s steps(1) infinite}
+@keyframes ledb{50%{background:#4a2c00;color:#ffe08a}}
 
 .screen{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(5,5,20,.72);padding:3cqw}
 .screen[hidden]{display:none}
@@ -128,7 +133,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
   <div class="led" id="led"></div>
   <div class="pop" id="pop"></div>
   <div class="phone" id="phone" hidden><div class="ph-screen" id="phS"></div><div class="ph-keys" id="phK"></div></div>
-  <div class="banner" id="banner"><small>NÄSTA STATION</small><b id="bannerT"></b></div>
+  <div class="banner" id="banner"><small>NÄSTA STATION</small><b id="bannerT"></b><span id="bannerH"></span></div>
   <div class="btns">
     <button type="button" id="stopB" hidden>STOP: PANIE MIRKU!</button>
     <button type="button" id="straz" hidden>☎ STRAŻ</button>
