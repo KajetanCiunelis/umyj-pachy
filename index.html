@@ -38,7 +38,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 .led{position:absolute;left:50%;top:1cqw;transform:translateX(-50%);background:#111;color:#ffa31a;font-size:1.6cqw;
   padding:.5cqw 1.2cqw;border:.25cqw solid #333;white-space:nowrap;text-shadow:0 0 .6cqw #ff7a00;pointer-events:none}
 .led:empty{display:none}
-.phone{position:absolute;left:1cqw;top:9.5cqw;width:25cqw;background:#2a2d33;border:.4cqw solid #111;border-radius:1.6cqw;
+.phone{position:absolute;z-index:4;left:1cqw;top:9.5cqw;width:25cqw;background:#2a2d33;border:.4cqw solid #111;border-radius:1.6cqw;
   padding:1.2cqw;box-shadow:.6cqw .6cqw 0 rgba(0,0,0,.5)}
 .phone[hidden]{display:none}
 .ph-screen{background:#9bbc6a;color:#1c2a10;font-size:1.45cqw;line-height:1.5;min-height:9cqw;padding:.8cqw;margin-bottom:1cqw;border:.3cqw solid #556b3a}
@@ -67,8 +67,6 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 .screen h2{font-size:5cqw;margin:0 0 2cqw;font-weight:400;color:#e5533b;text-shadow:.4cqw .4cqw 0 #000}
 .screen p{font-size:1.9cqw;line-height:1.9;margin:0 auto 1.6cqw;max-width:62cqw}
 .screen .src{color:#aaa;font-size:1.5cqw}
-.help{list-style:none;margin:0 auto 1.4cqw;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.45cqw 2.4cqw;max-width:86cqw;text-align:left;font-size:1.5cqw;line-height:1.35}
-.help b{color:#ffd84a;font-weight:400}
 .screen h1{margin-bottom:1cqw;font-size:5cqw}
 .screen .lead{margin-bottom:1.2cqw;line-height:1.4;max-width:84cqw}
 #title .src{margin-bottom:.8cqw;line-height:1.4;max-width:92cqw}
@@ -79,6 +77,15 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
   padding:1.4cqw 3cqw;cursor:pointer;margin-top:.6cqw}
 .screen button.ghost{background:transparent;color:#ffd84a;box-shadow:none;border:.3cqw solid #ffd84a;margin-left:1.4cqw}
 .screen button:active{transform:translate(.3cqw,.3cqw);box-shadow:.2cqw .2cqw 0 #8a6a00}
+#intro{padding:1.4cqw 2cqw}
+#intro h2{font-size:3cqw;color:#9ccc3c;text-shadow:.3cqw .3cqw 0 #2f4a12;margin:0 0 1cqw}
+.castg{display:grid;grid-template-columns:repeat(4,1fr);gap:.7cqw 1cqw;max-width:96cqw;margin:0 auto .8cqw;text-align:left}
+.card{display:flex;gap:.8cqw;align-items:center;background:rgba(0,0,0,.5);border:.2cqw solid #3a4256;padding:.3cqw .6cqw .3cqw .3cqw}
+.card canvas{width:5.4cqw;height:9.14cqw;flex:none}
+.card b{display:block;color:#ffd84a;font-weight:400;font-size:1.45cqw;margin-bottom:.3cqw}
+.card span{display:block;font-size:1.22cqw;line-height:1.3}
+#intro .src{margin:0 auto .6cqw}
+#intro button{padding:1cqw 3cqw;font-size:2.4cqw}
 .blink{animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 
@@ -116,24 +123,17 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
   <div class="screen" id="title"><div>
     <h1>UMYJ PACHY, CZŁOWIEK</h1>
     <p class="lead">Lipiec, upał, pełny autobus. Nie daj smrodowi dojść do kierowcy, pana Mirka.</p>
-    <ul class="help">
-      <li><b>Spocony</b> łapie za uchwyt: psiknij dezodorantem</li>
-      <li><b>Smrodek</b> już leci: uchyl lufcik (wciąga po jednym)</li>
-      <li><b>Grażyna i Wiki</b> z perfumami: skonfiskuj w porę</li>
-      <li><b>Kuba i Janusz</b> jedzą: upomnij, czasem dwa razy</li>
-      <li><b>Pani Halinka</b> zamyka okna: zgoń Wieśka i ją posadź</li>
-      <li><b>Wiesiek</b> bez fotela chodzi i śmierdzi: psiknij go</li>
-      <li><b>Pan Henio i Pan z Piwkiem</b>: tylko straż miejska, ☎ 986</li>
-      <li><b>Kto czyta</b>, nie śmierdzi. Nie psikaj go.</li>
-      <li><b>Walizki i plecaki</b> trzeba obchodzić</li>
-      <li><b>Pikuś</b> kuca: przegoń. Kupę zbierz. Drzwi otwarte: wyprowadź</li>
-      <li><b>Pan Mirek</b> zielony? Daj mu miętówkę (są 3)</li>
-      <li><b>Przystanek</b>: drzwi otwarte, świeże powietrze</li>
-    </ul>
     <p class="src">Stukaj w ludzi i okna. Klawisze: ← → · spacja · ↓ okno · F miejsce · G miętówka · Q telefon</p>
-    <button type="button" id="go">WSIĄDŹ</button>
+    <button type="button" id="go">WSIĄDŹ</button><button type="button" id="castB" class="ghost">KTO JEDZIE?</button>
     <p class="src" id="bestT"></p>
     <p class="src">„Ogłoszenia z Sztokholmu”, Kult Szlamu / Ściek nr 8</p>
+  </div></div>
+
+  <div class="screen" id="intro" hidden><div>
+    <h2>KTO JEDZIE?</h2>
+    <div class="castg" id="castG"></div>
+    <p class="src">Na przystanku drzwi się otwierają i wpada świeże powietrze.</p>
+    <button type="button" id="ruszamy">RUSZAMY</button>
   </div></div>
 
   <div class="screen" id="pause" hidden><div>

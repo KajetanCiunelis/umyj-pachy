@@ -60,6 +60,12 @@ const ri = (a, b) => Math.floor(rand(a, b + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+// kolor pomiędzy a i b (t = 0 → a, 1 → b), oba jako #rrggbb
+function mixC(a, b, t) {
+  const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
+  const c = s => Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t);
+  return `rgb(${c(16)},${c(8)},${c(0)})`;
+}
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
   const c = s => clamp(Math.round(((n >> s) & 255) * f), 0, 255);
@@ -182,7 +188,7 @@ try { best = +localStorage.getItem(BEST_KEY) || 0; } catch (e) {}
 function reset() {
   S = { time: 0, speed: 1, stop: 0, stopT: STOP_EVERY, halt: 0, v: 1, scroll: 0, score: 0, combo: 0,
     nausea: 0, shake: 0, clouds: [], parts: [], endT: 0, shelterX: 150, shelterSet: false,
-    win: WINS.map(() => ({ open: 0, shut: 9 })), babcia: null, bum: null, ps: [], bg: BGX.map(makeBg),
+    win: WINS.map(() => ({ open: 0, shut: 9 })), winHint: true, babcia: null, bum: null, ps: [], bg: BGX.map(makeBg),
     dog: null, poops: [], piwo: null, straz: null, reqT: 0, reqUsed: false, reqHalt: false,
     gruby: { mode: 'sit', ask: 0, askT: -99, free: 0, x: SEAT_X, dir: -1, emit: 0, fresh: 0 } };
   rafalSeen = false; resetScenery();
@@ -286,6 +292,7 @@ function updPass(p, dt) {
     p.emit -= dt;
     if (p.emit <= 0) {
       p.emit = .95 / S.speed;
+      if (S.winHint && !S.winPop) { S.winPop = true; pop('SMRODEK? UCHYL LUFCIK!'); }
       S.clouds.push({ x: armX(p) + 2, y: torsoTop(p) + 3, by: torsoTop(p) + 3, r: rand(2.5, 3.5),
         vx: -(12 + rand(0, 6)) * S.speed, ph: rand(0, 6) });
     }
@@ -380,7 +387,7 @@ function act(what) {
 function openWindow(k) {
   const w = S.win[k];
   if (!w || w.open > 0) return;
-  w.open = 1; sfx.creak();                         // otwarte, dopóki Pani Halinka go nie zamknie
+  w.open = 1; sfx.creak(); S.winHint = false;                         // otwarte, dopóki Pani Halinka go nie zamknie
 }
 function closeWindow(k, p) {
   const w = S.win[k];
@@ -402,7 +409,7 @@ function henioLeaves(pts, msg) {
 /* Telefon do straży miejskiej: numer 986, potem co zgłaszamy, linia (wyświetlacz w autobusie) i następny przystanek.
    Straż zabiera Pana Henia albo Pikusia na następnym przystanku. Złe zgłoszenie = przyjadą po coś, czego nie ma.
    Gra toczy się dalej: w trakcie rozmowy można chodzić, psikać i otwierać okna. */
-const REPORTS = [['ŚPIĄCY NA PODŁODZE', 'henio'], ['PICIE PIWA', 'piwo'], ['BEZPAŃSKI PIES', 'pies']];
+const REPORTS = [['AUTOBUS JEDZIE MENELEM', 'henio'], ['PICIE PIWA', 'piwo'], ['BEZPAŃSKI PIES', 'pies']];
 const NOT_OURS = ['KEBAB W AUTOBUSIE', 'ŚMIERDZĄCE PACHY', 'ZA DUŻO PERFUM', 'OTWARTE OKNO', 'ZAJĘTE MIEJSCE SENIORA'];
 const strazNeeded = () => !!((S.bum && !S.bum.out) || (S.piwo && !S.piwo.out) || (S.dog && S.dog.mode !== 'out'));
 const PH = { open: false, num: '', timer: null };
@@ -1119,16 +1126,21 @@ function drawBackground() {
   for (let x = (S.time * 7 | 0) % 6; x < W; x += 6) R(x, 66 + (((x / 6) | 0) + (S.time * 5 | 0)) % 2, 3, 1, 'rgba(255,255,255,.22)');   // rozgrzane powietrze
   ctx.translate(0, -dy);
   ctx.drawImage(intC, 0, 0);
-  // uchylone lufciki: szpara u góry, szyba pochylona do środka, przeciąg
-  S.win.forEach((w, k) => {
-    if (!(w.open > 0)) return;
-    const x = WIN_X(k);
-    R(x, WIN_TOP, WIN_W, 15, '#bfe6ff'); R(x, WIN_TOP, WIN_W, 3, '#e8f8ff');
-    R(x + 1, WIN_TOP + 4, WIN_W - 2, 13, 'rgba(240,250,255,.8)'); R(x + 1, WIN_TOP + 4, WIN_W - 2, 2, '#4a4e58');
-    R(x + 1, WIN_TOP + 4, 2, 13, '#4a4e58'); R(x + WIN_W - 3, WIN_TOP + 4, 2, 13, '#4a4e58'); R(x, WIN_TOP + 16, WIN_W, 3, '#5a5e68');
-    R(x + 18, WIN_TOP + 19, 4, 2, '#f2c230');
-    for (let i = 0; i < 4; i++) R(x + 5 + i * 9, WIN_BOT + 8 - ((S.time * 45 + i * 9) % 36), 1, 4, 'rgba(255,255,255,.85)');
-  });
+  // uchylone lufciki: szyba pochylona do środka, przez nią i przez szparę u góry widać miasto
+  S.win.forEach((w, k) => { if (w.open > 0) lufcikOpen(WIN_X(k)); });
+  if (S.winHint && S.stop < 2 && state === 'run') {   // na początku kursu: migający lufcik nad smrodkiem (albo nad bohaterem) i napis UCHYL
+    const c = S.clouds.find(c => !c.pink && !c.dead && c.x > WIN_X(0));
+    const k = clamp(Math.floor(((c ? c.x : P.x) - 54) / 44), 0, 5), x = WIN_X(k);
+    if (!(S.win[k].open > 0)) {
+      const on = Math.floor(S.time * 4) % 2, b = Math.floor(S.time * 3) % 2, Y = '#ffd84a';
+      if (on) { R(x - 1, WIN_TOP - 1, WIN_W + 2, 2, Y); R(x - 1, WIN_TOP + 13, WIN_W + 2, 2, Y); R(x - 1, WIN_TOP - 1, 2, 16, Y); R(x + WIN_W - 1, WIN_TOP - 1, 2, 16, Y); }
+      R(x + 16, WIN_TOP + 11, 8, 3, on ? '#ffffff' : Y);
+      const ay = WIN_TOP + 17 + b;
+      R(x + 8, ay - 1, 24, 14, 'rgba(12,14,24,.88)');
+      R(x + 19, ay, 2, 1, Y); R(x + 18, ay + 1, 4, 1, Y); R(x + 17, ay + 2, 6, 1, Y); R(x + 19, ay + 3, 2, 3, Y);
+      text(x + 10, ay + 7, 'UCHYL', Y);
+    }
+  }
   drawBgRow();
   ctx.drawImage(frontC, 0, 0);
   drawStraps();
@@ -1261,10 +1273,18 @@ function drawPerson(cx, F, L, o) {
   if (L.topStyle === 'tank') { R(cx - 8, tt, 3, 5, skin); R(cx + 5, tt, 3, 5, skin); R(cx - 3, tt, 6, 2, skin); R(cx - 8, tt + 1, 1, 4, skD); }
   else if (L.topStyle === 'shirt' || L.topStyle === 'polo') { R(cx - 4, tt, 3, 2, topL); R(cx + 1, tt, 3, 2, topL); R(cx - 1, tt, 2, 2, skin); R(cx, tt + 2, 1, L.topStyle === 'polo' ? 5 : tH - 3, topD); }
   else R(cx - 2, tt, 4, 1, skin);
-  if (o.sweat) {                                                                        // plamy potu pod pachami
-    const st = 'rgba(96,128,30,.6)';
-    if (sit || side < 0) R(cx - 8, tt + 2, 3, 8, st);
-    if (sit || side > 0) R(cx + 5, tt + 2, 3, 8, st);
+  if (o.sweat) {                                                       // plamy potu pod pachami: 1 = dopiero się robią, 2 = mokro
+    const wet = mixC(top, '#8a9418', .72), wetD = mixC(top, '#5a6210', .8), rim = '#e0f040', big = o.sweat > 1;
+    for (const d of sit ? [-1, 1] : [side > 0 ? 1 : -1]) {
+      const px = d > 0 ? cx + 3 : cx - 8, inner = d > 0 ? px - 1 : px + 5;
+      if (L.topStyle === 'tank') { R(d > 0 ? cx + 5 : cx - 8, tt + 1, 3, 3, '#3a2418'); R(d > 0 ? cx + 6 : cx - 7, tt + 2, 1, 1, '#5a3a24'); }
+      if (!big) { R(d > 0 ? px + 2 : px, tt + 4, 3, 5, wet); continue; }
+      R(px, tt + 3, 5, 9, wet); R(d > 0 ? px + 1 : px, tt + 12, 4, 2, wet); R(d > 0 ? px + 2 : px, tt + 14, 2, 1, wet);
+      R(d > 0 ? px + 3 : px, tt + 4, 2, 6, wetD);
+      R(inner, tt + 4, 1, 9, rim); R(d > 0 ? px : px + 4, tt + 13, 1, 2, rim); R(d > 0 ? px + 1 : px + 2, tt + 15, 2, 1, rim);
+      const dr = (S.time * 9 + cx) % 9 | 0;                                   // kropla spływa po boku
+      R(d > 0 ? px + 3 : px + 1, tt + 15 + dr, 1, 2, '#7fd0ff');
+    }
   }
   if (has('tie')) { R(cx - 1, tt + 2, 3, 2, '#8a2a3a'); R(cx - 1, tt + 4, 2, 9, '#a8343f'); R(cx - 2, tt + 12, 2, 2, '#a8343f'); }
   if (has('lanyard')) { R(cx - 4, tt + 1, 1, 8, '#2a6ad8'); R(cx + 3, tt + 1, 1, 8, '#2a6ad8'); R(cx + 2, tt + 9, 1, 2, '#2a6ad8');
@@ -1367,11 +1387,23 @@ function drawPerson(cx, F, L, o) {
     R(cx - 8, tt + 12, 2, 3, skin); R(cx + 6, tt + 12, 2, 3, skin);
   }
   if (o.item === 'kebab') {
-    const ky = o.eat ? hy + 8 : tt + 6;
-    if (L.food === 'zapiekanka') { R(cx - 2, ky - 4, 5, 14, '#d8a860'); R(cx - 1, ky - 4, 3, 7, '#f0d878'); R(cx - 1, ky - 3, 1, 5, '#d8323a'); R(cx - 2, ky + 4, 5, 6, '#f4f0e0'); }
-    else { R(cx - 4, ky, 8, 10, '#f4f0e0'); R(cx - 4, ky + 5, 8, 5, '#c8ccd0'); R(cx - 3, ky - 2, 6, 3, '#b0703a'); R(cx - 3, ky - 1, 1, 1, '#5fb04a'); R(cx + 1, ky - 2, 1, 1, '#e5533b'); R(cx - 1, ky - 2, 1, 1, '#f4f4f0'); }
-    R(cx - 6, ky + 5, 2, 3, skin); R(cx + 4, ky + 5, 2, 3, skin);
-    if (o.eat) R(cx + 2, ky + 10 + (S.time * 10 | 0) % 5, 1, 2, '#f4f4f0');              // kapie sos
+    if (L.food === 'zapiekanka') {                       // pół bagietki trzymane poziomo, gryzione z lewego końca
+      const zy = o.eat ? hy + 9 : tt + 7, zx = o.eat ? cx - 2 : cx - 8;
+      R(zx, zy, 17, 4, '#d8882e'); R(zx, zy + 3, 17, 1, '#9a5418'); R(zx + 16, zy, 1, 4, '#b86a22');
+      R(zx, zy - 2, 16, 2, '#ffd23a'); R(zx + 1, zy - 3, 14, 1, '#ffe27a');
+      for (let i = 0; i < 5; i++) R(zx + 1 + i * 3, zy - 3 + (i % 2), 2, 1, '#e8202a');      // keczup zygzakiem
+      R(zx + 4, zy - 2, 2, 1, '#f4ead8'); R(zx + 10, zy - 2, 2, 1, '#f4ead8'); R(zx + 13, zy - 2, 1, 1, '#4ab83a');
+      R(zx + 12, zy + 1, 4, 3, '#f4f4f0'); R(zx + 11, zy + 2, 3, 3, skin); R(o.eat ? zx - 3 : zx - 1, zy + 2, 3, 3, skin);
+      if (o.eat) R(zx + 3, zy + 4 + (S.time * 10 | 0) % 5, 1, 2, '#e8202a');               // kapie keczup
+    } else {                                             // kebab w picie, w czerwono-białej serwetce
+      const ky = o.eat ? hy + 12 : tt + 7;
+      R(cx - 5, ky, 10, 5, '#f0c070'); R(cx - 5, ky, 1, 5, '#c89040'); R(cx + 4, ky, 1, 5, '#c89040');
+      R(cx - 5, ky + 4, 10, 7, '#e8322a'); R(cx - 5, ky + 6, 10, 1, '#ffffff'); R(cx - 5, ky + 9, 10, 1, '#ffffff'); R(cx - 5, ky + 4, 10, 1, '#b01c18');
+      R(cx - 4, ky - 3, 8, 3, '#8a3a14'); R(cx - 3, ky - 4, 6, 1, '#a84a1c');
+      R(cx - 4, ky - 3, 2, 1, '#5fd04a'); R(cx + 2, ky - 4, 2, 1, '#5fd04a'); R(cx - 1, ky - 3, 2, 1, '#f03a2a'); R(cx + 2, ky - 2, 2, 1, '#fffaf0'); R(cx - 3, ky - 1, 1, 1, '#b060c0');
+      R(cx - 7, ky + 5, 2, 3, skin); R(cx + 5, ky + 5, 2, 3, skin);
+      if (o.eat) R(cx + 2, ky + 11 + (S.time * 10 | 0) % 5, 1, 2, '#fffaf0');             // kapie sos czosnkowy
+    }
   }
   if (o.carry) {
     const hx = sit ? cx - 3 : bx - 1, hy2 = sit ? tb - 10 : tt + AL - 1;
@@ -1386,10 +1418,10 @@ function drawPerson(cx, F, L, o) {
 }
 function drawPass(p) {
   const L = p.look, cx = p.cx, sit = p.sit, g = geo(p), t = S.time, flick = Math.floor(t * 10) % 2;
-  let pose = 'idle', face = 'idle', item = null, eat = false, sweat = false;
+  let pose = 'idle', face = 'idle', item = null, eat = false, sweat = 0;
   if (p.type === 'czysty') { pose = 'hold'; item = 'book'; face = 'read'; }
-  if (p.st === 'up') { pose = sit ? 'stretch' : 'up'; face = 'strain'; sweat = true; }
-  else if (p.st === 'warn' && p.type === 'pot') { pose = flick ? (sit ? 'half2' : 'half') : 'idle'; face = 'uhoh'; }
+  if (p.st === 'up') { pose = sit ? 'stretch' : 'up'; face = 'strain'; sweat = 2; }
+  else if (p.st === 'warn' && p.type === 'pot') { pose = flick ? (sit ? 'half2' : 'half') : 'idle'; face = 'uhoh'; sweat = 1; }
   else if (p.type === 'perfumy' && (p.st === 'warn' || p.st === 'spritz')) { pose = 'flakon'; face = p.st === 'spritz' ? 'happy' : 'idle'; }
   else if (p.type === 'kebab' && (p.st === 'warn' || p.st === 'eat')) { pose = 'hold'; item = 'kebab'; eat = p.st === 'eat'; face = eat ? 'eat' : 'happy'; }
   if (p.st === 'angry') face = 'angry';
@@ -1405,14 +1437,104 @@ function drawPass(p) {
   const bubY = g.hy - (L.hat || L.hairStyle === 'curly' || L.hairStyle === 'bun' ? 17 : 13);
   if (p.st === 'warn') bubble(cx, bubY, '!', p.type === 'perfumy' ? '#f49ac1' : p.type === 'kebab' ? '#e8a040' : '#ffd84a', OUT);
   if (p.st === 'angry' || p.argue) bubble(cx, bubY, '?!', '#e5533b', '#ffffff');
-  if (p.st === 'up') {
-    const k = Math.floor(t * 8) % 4;
-    for (const x of sit ? [cx - 12, cx + 8] : [armX(p)]) for (let i = 0; i < 3; i++) R(x + (i % 2 ? 5 : -2) + (k > 1 ? 1 : 0), g.tt - 1 - i * 5 - k, 1, 2, '#8fc23a');
-  }
+  if (p.st === 'up') stinkLines(cx, g.tt, sit ? [-1, 1] : [L.side > 0 ? 1 : -1], '#c8ff3a', '#2f4a0a', true);
+  if (p.st === 'eat') stinkLines(cx, g.hy + 8, [-1, 1], '#ffb84a', '#6a3410', false);
   if (p.st === 'spritz') for (let i = 0; i < 4; i++) R(armX(p) + 2 + rand(-6, 6), g.tt - 21 + rand(-4, 4), 1, 1, pick(['#f49ac1', '#ffffff']));
   if (p.st === 'clean' && flick) for (const [dx, dy] of [[-10, -3], [10, 2], [-8, 9], [9, -7]]) { R(cx + dx, g.hy + dy, 1, 3, '#ffffff'); R(cx + dx - 1, g.hy + dy + 1, 3, 1, '#ffffff'); }
 }
 
+// falujące smugi zapachu po bokach (pacha albo jedzenie) i mucha, która krąży przy spoconej pasze
+function stinkLines(cx, y0, dirs, col, sh, fly) {
+  const t = S.time;
+  for (const d of dirs) {
+    const bx = d > 0 ? cx + 14 : cx - 15;
+    for (let i = 0; i < 2; i++) {
+      const ph = (t * 1.6 + i * .5 + (d > 0 ? .25 : 0)) % 1, x = bx + d * i * 4, y = Math.round(y0 + 2 - ph * 14);
+      for (let j = 0; j < 4; j++) { const wx = x + (((j + (t * 6 | 0)) % 2) ? 1 : 0); R(wx, y - j * 2, 1, 2, col); R(wx + 1, y - j * 2, 1, 2, sh); }
+    }
+    if (fly) {
+      const fx = Math.round(cx + d * 8 + Math.cos(t * 7 + cx) * 7), fy = Math.round(y0 + 4 + Math.sin(t * 11 + cx) * 5);
+      R(fx, fy, 2, 1, '#101014'); R(fx + ((t * 30 | 0) % 2), fy - 1, 1, 1, '#e8f4ff');
+    }
+  }
+}
+function lufcikOpen(x) {
+  const t = WIN_TOP, fr = '#5a5e68', frL = '#9aa0ac';
+  R(x + 1, t + 4, WIN_W - 2, 2, frL); R(x + 1, t + 6, WIN_W - 2, 1, fr);              // górna krawędź szyby wysunięta do środka
+  R(x + 1, t + 15, WIN_W - 2, 2, fr);                                                   // dolna krawędź (zawias)
+  R(x + 1, t + 6, 1, 9, fr); R(x + WIN_W - 2, t + 6, 1, 9, fr);
+  R(x + 2, t + 7, WIN_W - 4, 8, 'rgba(225,242,255,.16)');                               // szkło: lekko przyciemnia, widać przez nie
+  for (let i = 0; i < 6; i++) R(x + 8 + i, t + 13 - i, 1, 1, 'rgba(255,255,255,.45)');  // odblask
+  R(x, t + 1, 2, 4, frL); R(x + WIN_W - 2, t + 1, 2, 4, frL);                           // ramki-nożyczki po bokach
+  R(x + 18, t + 17, 4, 2, '#f2c230');                                                   // klamka
+  for (let i = 0; i < 3; i++) R(x + 7 + i * 12, WIN_BOT + 6 - ((S.time * 45 + i * 11) % 30), 1, 4, 'rgba(255,255,255,.55)');   // przeciąg
+}
+/* ---------- ekran „Kto jedzie?”: karty postaci rysowane tym samym kodem co gra ---------- */
+const look = id => CAST.find(c => c.id === id).look;
+function person(L, o, cx = 100) {
+  outlined(cx - 48, 18, () => drawPerson(cx, FY, L, Object.assign({ sit: false, pose: 'idle', face: 'idle', blink: false, gaze: 0, bob: 0, drop: 0, chew: Math.floor(S.time * 6) % 2 }, o)));
+}
+const CARDS = [
+  { name: 'PAN MIREK', desc: 'Kierowca. Chronisz go przed smrodem. Zielony? Daj mu miętówkę (są 3).', r: [0, 60],
+    draw() { S.nausea = 75; drawCab(); } },
+  { name: 'SMRODEK', desc: 'Leci do kierowcy? Uchyl lufcik nad nim: wciąga po jednym.', r: [WIN_X(1) - 6, WIN_TOP - 6],
+    draw() {
+      const x = WIN_X(1);
+      R(x, WIN_TOP, WIN_W, WIN_BOT - WIN_TOP, '#9fd8ff'); R(x + 3, WIN_TOP + 22, 14, 20, '#e8d0a8'); R(x + 22, WIN_TOP + 16, 12, 26, '#c8b8d8');
+      for (let i = 0; i < 3; i++) R(x + 6 + i * 4, WIN_TOP + 26, 2, 3, '#6a88b0');
+      ctx.drawImage(intC, 0, 0); lufcikOpen(x);
+      const k = (S.time * .8) % 1;
+      drawCloud({ x: x + 20, y: 62 - k * 14, r: 2.6 - k });
+      drawCloud({ x: x + 22, y: 100, r: 4.4 });
+      R(x + 21, 82, 1, 8, '#ffd84a'); R(x + 20, 83, 3, 1, '#ffd84a'); R(x + 19, 84, 5, 1, '#ffd84a');
+    } },
+  { name: 'SPOCONY', desc: 'Łapie za uchwyt i wali spod pachy. Psiknij dezodorantem.', r: [74, 60],
+    draw() { const L = look('seba'); person(L, { pose: 'up', face: 'strain', sweat: 2 }); stinkLines(100, geo({ look: L, sit: false }).tt, [L.side > 0 ? 1 : -1], '#c8ff3a', '#2f4a0a', true); } },
+  { name: 'GRAŻYNA I WIKI', desc: 'Psikają się perfumami. Skonfiskuj flakon w porę.', r: [74, 60],
+    draw() {
+      const L = look('grazyna'), g = geo({ look: L, sit: false }), ax = L.side > 0 ? 108 : 88;
+      person(L, { pose: 'flakon', face: 'happy' });
+      drawCloud({ pink: true, x: ax + 3, y: g.tt - 25, r: 3 }); drawCloud({ pink: true, x: ax - 5, y: g.tt - 31, r: 4 });
+    } },
+  { name: 'KUBA I JANUSZ', desc: 'Kebab, zapiekanka, czosnek. Upomnij, czasem dwa razy.', r: [74, 60],
+    draw() { const L = look('kuba'); person(L, { pose: 'hold', item: 'kebab', eat: true, face: 'eat' }); stinkLines(100, geo({ look: L, sit: false }).hy + 8, [-1, 1], '#ffb84a', '#6a3410', false); } },
+  { name: 'CZYTAJĄCY', desc: 'Kto czyta, nie śmierdzi. Nie psikaj go!', r: [74, 60],
+    draw() { outlined(52, 60, () => seatArt(100, false)); person(look('borys'), { sit: true, pose: 'hold', item: 'book', face: 'read' }); } },
+  { name: 'PANI HALINKA', desc: 'Laską zamyka lufciki. Zgoń Wieśka z fotela i ją posadź.', r: [74, 77],
+    draw() { S.babcia = { mode: 'walk', x: 100, dir: 1, hook: 0, hk: 0 }; drawBabcia(); } },
+  { name: 'WIESIEK', desc: 'Zajął miejsce dla seniora. Gdy wstanie, chodzi i śmierdzi: psiknij.', r: [74, 60],
+    draw() { outlined(52, FY - 110, () => wiesiekArt(100, FY, false, false, Math.floor(S.time * 6) % 2)); stinkLines(101, FY - 50, [-1, 1], '#c8ff3a', '#2f4a0a', false); } },
+  { name: 'PAN HENIO', desc: 'Śpi na podłodze. Ruszy go tylko straż miejska, ☎ 986.', r: [74, 124],
+    draw() { S.bum = { x: 100, out: 0 }; drawHenio(); } },
+  { name: 'PAN Z PIWKIEM', desc: 'Chucha piwem na kierowcę. Też tylko straż, ☎ 986.', r: [PIWO_X - 26, 60],
+    draw() { S.piwo = { emit: 2, out: 0 }; drawPiwo(); } },
+  { name: 'PIKUŚ', desc: 'Kuca? Przegoń go. Kupę zbierz. Na przystanku wyprowadź.', r: [74, 116],
+    draw() { drawPoop({ x: 114 }); outlined(44, 112, () => dogArt(92, 172, 1, 'squat', S.time)); bubble(92, 142, '!', '#c89050', OUT); } },
+  { name: 'BAGAŻE', desc: 'Walizki i plecaki zawalają przejście. Trzeba je obejść.', r: [74, 116],
+    draw() { drawBag({ x: 89, lane: 0, kind: 'walizka', c: '#2a6ad8' }, 1); drawBag({ x: 112, lane: 0, kind: 'plecak', c: '#3aa86a' }, 1); } },
+];
+const CARD_W = 52, CARD_H = 88;
+let introSeen = false;
+function showIntro() {
+  const g = $('castG');
+  if (!g.children.length) CARDS.forEach(c => {
+    const d = document.createElement('div'), t = document.createElement('div'), b = document.createElement('b'), sp = document.createElement('span');
+    c.cv = document.createElement('canvas'); c.cv.width = CARD_W; c.cv.height = CARD_H;
+    b.textContent = c.name; sp.textContent = c.desc; t.append(b, sp); d.className = 'card'; d.append(c.cv, t); g.append(d);
+  });
+  state = 'intro'; $('title').hidden = true; $('intro').hidden = false; renderIntro();
+}
+function renderIntro() {
+  const keep = { babcia: S.babcia, bum: S.bum, piwo: S.piwo, nausea: S.nausea }, prev = ctx;
+  try {
+    for (const c of CARDS) {
+      const x = c.cv.getContext('2d');
+      x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingEnabled = false; x.fillStyle = '#1c2030'; x.fillRect(0, 0, CARD_W, CARD_H);
+      x.translate(-c.r[0], -c.r[1]); ctx = x; c.draw();
+    }
+  } finally { ctx = prev; Object.assign(S, keep); }
+}
+function fromTitle() { if (introSeen) startGame(); else showIntro(); }
 function drawCloud(c) {
   const r = Math.round(c.r), cx = Math.round(c.x), cy = Math.round(c.y);
   const fill = c.beer ? '#e8c84a' : c.kebab ? '#e8a040' : c.pink ? '#f49ac1' : c.big ? '#b3b04a' : '#9ccc3c';
@@ -1720,7 +1842,7 @@ function hud() {
   const sz = strazNeeded() || S.straz ? (S.straz ? '☎ JADĄ…' : '☎ STRAŻ') : '';
   if (hudCache.sz !== sz) { hudCache.sz = sz; $('straz').hidden = !sz; if (sz) $('straz').textContent = sz; }
   const dogOn = !!(S.dog && S.dog.mode !== 'out');
-  if (hudCache.dog !== dogOn) { hudCache.dog = dogOn; $('stopB').hidden = !dogOn; }
+  const stopOn = dogOn && !PH.open; if (hudCache.dog !== stopOn) { hudCache.dog = stopOn; $('stopB').hidden = !stopOn; }
   setT('mints', 'MIĘTÓWKI ' + '●'.repeat(S.mints) + '○'.repeat(MINTS - S.mints));
   setT('led', S.reqHalt ? `${S.line} ▸ POSTÓJ NA ŻĄDANIE` : S.halt > 0 ? `${S.line} ▸ ${STOPS[S.stop % STOPS.length].toUpperCase()}` : `${S.line} ▸ NASTĘPNY: ${nextStop().toUpperCase()}`);
   const n = Math.round(clamp(S.nausea, 0, 100));
@@ -1839,7 +1961,7 @@ music.init();
 /* ---------- przebieg gry ---------- */
 function startGame() {
   reset(); state = 'run'; ac();
-  $('title').hidden = true; $('over').hidden = true; $('pause').hidden = true; phoneClose();
+  $('title').hidden = true; $('intro').hidden = true; $('over').hidden = true; $('pause').hidden = true; phoneClose(); introSeen = true;
   if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement && document.documentElement.requestFullscreen) {
     document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
   }
@@ -1891,7 +2013,9 @@ async function share() {
 function pause() { if (state !== 'run') return; state = 'pause'; music.stop(); $('pause').hidden = false; }
 function resume() { if (state !== 'pause') return; state = 'run'; $('pause').hidden = true; music.resume(); last = performance.now(); }
 
-$('go').onclick = startGame;
+$('go').onclick = fromTitle;
+$('castB').onclick = showIntro;
+$('ruszamy').onclick = startGame;
 $('again').onclick = startGame;
 $('shareB').onclick = share;
 $('resume').onclick = resume;
@@ -1920,7 +2044,7 @@ addEventListener('keydown', e => {
   if (e.repeat && (e.code === 'Space' || e.code === 'ArrowUp')) return;
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
   else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
-  else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); if (state === 'run') spray(); else if (state === 'title' || state === 'over') startGame(); }
+  else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); if (state === 'run') spray(); else if (state === 'title') fromTitle(); else if (state === 'intro' || state === 'over') startGame(); }
   else if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'KeyX') { e.preventDefault(); if (state === 'run') act({ win: Math.floor((P.x - 54) / 44) }); }
   else if (e.code === 'KeyQ' || e.code === 'KeyE') callStraz();
   else if (e.code === 'KeyF') { if (state === 'run') { if (S.gruby.mode === 'sit' && Math.abs(P.x - SEAT_X) < 18) askGruby(); else babciaAct(); } }
@@ -1966,7 +2090,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (state === 'run' || state === 'end') { update(dt); hud(); }
-  else if (state === 'title') { S.time += dt; S.scroll += 30 * dt; }
+  else if (state === 'title' || state === 'intro') { S.time += dt; S.scroll += 30 * dt; if (state === 'intro') renderIntro(); }
   draw();
   requestAnimationFrame(frame);
 }
