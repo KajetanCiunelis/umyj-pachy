@@ -9,6 +9,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Umyj pachy, człowiek</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -89,6 +92,19 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 .blink{animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 
+.screen .fs{color:#ffd84a}
+.screen .fs[hidden]{display:none}
+@media (pointer:coarse){
+  .hud{font-size:2.2cqw}
+  .btns{gap:1cqw}
+  .btns button{font-size:2.3cqw;padding:1cqw 1.5cqw;border-width:.3cqw}
+  .phone{width:34cqw;top:8cqw;padding:1.4cqw}
+  .ph-screen{font-size:1.9cqw;min-height:11cqw}
+  .ph-screen b{font-size:3cqw}
+  .ph-keys{gap:.8cqw}
+  .ph-keys button{font-size:2.5cqw;padding:1.1cqw 0}
+  .ph-keys .wide{font-size:1.9cqw;padding:1.2cqw .4cqw}
+}
 #rotate{position:fixed;inset:0;display:none;place-items:center;text-align:center;background:#000;z-index:9;
   font-size:14px;line-height:2;padding:24px;color:#ffd84a}
 @media (orientation:portrait) and (pointer:coarse){#rotate{display:grid}}
@@ -125,6 +141,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
     <p class="lead">Lipiec, upał, pełny autobus. Nie daj smrodowi dojść do kierowcy, pana Mirka.</p>
     <p class="src">Stukaj w ludzi i okna. Klawisze: ← → · spacja · ↓ okno · F miejsce · G miętówka · Q telefon</p>
     <button type="button" id="go">WSIĄDŹ</button><button type="button" id="castB" class="ghost">KTO JEDZIE?</button>
+    <p class="src fs" id="fsTip" hidden></p>
     <p class="src" id="bestT"></p>
     <p class="src">„Ogłoszenia z Sztokholmu”, Kult Szlamu / Ściek nr 8</p>
   </div></div>

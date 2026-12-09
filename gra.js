@@ -122,33 +122,33 @@ const CAST = [
   { id: 'seba', name: 'Seba', type: 'pot', quip: 'DZIĘKI, MORDO',
     look: { H: 72, skin: '#f1c7a5', hair: '#4a3a2a', hairStyle: 'buzz', top: '#f4f4f0', topStyle: 'tank', bottom: '#1f2a4a',
       bottomLen: 'shorts', stripes: 1, shoes: '#f4f4f0', acc: ['chain'] } },
-  { id: 'krzysiek', name: 'Krzysiek z Mordoru', type: 'pot', quip: 'ASAP DZIĘKUJĘ', bag: 'plecak', bagC: '#4a5060',
+  { id: 'krzysiek', name: 'Krzysiek z Mordoru', type: 'pot', quip: 'ASAP DZIĘKUJĘ',
     look: { H: 70, skin: '#f5d6bd', hair: '#5a3a1e', hairStyle: 'side', glasses: 'round', top: '#a9c8ee', topStyle: 'shirt',
       sleeves: 'rolled', bottom: '#3a4256', bottomLen: 'long', shoes: '#5a3a22', acc: ['tie', 'lanyard'] } },
-  { id: 'mati', name: 'Kurier Mati', type: 'pot', quip: 'PIĘĆ GWIAZDEK!', bag: 'kostka',
+  { id: 'mati', name: 'Kurier Mati', type: 'pot', quip: 'PIĘĆ GWIAZDEK!',
     look: { H: 68, skin: '#c68a62', hair: '#15151c', hairStyle: 'short', hat: 'helmet', hatC: '#f4f4f0', top: '#22b8a8',
       topStyle: 'tee', bottom: '#2a2a3a', bottomLen: 'shorts', shoes: '#e5533b', acc: ['cube'] } },
-  { id: 'zdzisiek', name: 'Pan Zdzisiek', type: 'pot', quip: 'ZA GIERKA TEŻ BYŁO GORĄCO', bag: 'skrzynka',
+  { id: 'zdzisiek', name: 'Pan Zdzisiek', type: 'pot', quip: 'ZA GIERKA TEŻ BYŁO GORĄCO',
     look: { H: 66, skin: '#e0a982', hair: '#9a9a9a', hairStyle: 'bald', beard: 'wasy', hat: 'bucket', hatC: '#8a9a5a',
       top: '#e4d6b0', topStyle: 'shirt', pattern: 'plaid', pat: '#b0603a', bottom: '#6b6e4e', bottomLen: 'shorts',
       shoes: '#8a5a2a', shoeStyle: 'sandal', socks: 1, carry: 'siatka' } },
   { id: 'ola', name: 'Biegaczka Ola', type: 'pot', quip: 'ŻYCIÓWKA!',
     look: { H: 67, skin: '#f1c7a5', hair: '#c9a15a', hairStyle: 'ponytail', hat: 'headband', hatC: '#ff5a8a', top: '#d8f03a',
       topStyle: 'tank', pattern: 'bib', bottom: '#2a2a3a', bottomLen: 'shorts', shoes: '#ff5a8a', acc: ['earbuds'], blush: 1 } },
-  { id: 'john', name: 'Turysta John', type: 'pot', quip: 'DŻENKUJE BARDZO!', bag: 'walizka', bagC: '#e8a040',
+  { id: 'john', name: 'Turysta John', type: 'pot', quip: 'DŻENKUJE BARDZO!',
     look: { H: 74, skin: '#f6c8b4', hair: '#c9a15a', hairStyle: 'short', hat: 'straw', top: '#3aa8d8', topStyle: 'shirt',
       pattern: 'hawaii', pat: '#ffd84a', bottom: '#d8c49a', bottomLen: 'shorts', shoes: '#8a5a2a', shoeStyle: 'sandal',
       socks: 1, acc: ['camera'], sunburn: 1, carry: 'mapa' } },
   { id: 'darek', name: 'Mroczny Darek', type: 'pot', quip: 'DZIĘKI, STARY',
     look: { H: 73, skin: '#f5e4d8', hair: '#15151c', hairStyle: 'long', beard: 'goatee', top: '#1c1c22', topStyle: 'tee',
       pattern: 'band', bottom: '#1c1c22', bottomLen: 'long', shoes: '#15151c', shoeStyle: 'glany' } },
-  { id: 'grazyna', name: 'Pani Grażyna', type: 'perfumy', quip: 'TO BYŁY DROGIE PERFUMY!', bag: 'wozek',
+  { id: 'grazyna', name: 'Pani Grażyna', type: 'perfumy', quip: 'TO BYŁY DROGIE PERFUMY!',
     look: { H: 65, skin: '#e8b090', hair: '#8a3aa0', hairStyle: 'curly', glasses: 'big', top: '#d8a85a', topStyle: 'tee',
       pattern: 'leopard', bottom: '#2a2a3a', bottomLen: 'long', shoes: '#e8c547', acc: ['pearls'], lips: '#d02a4a', carry: 'handbag' } },
-  { id: 'wiki', name: 'Wiki', type: 'perfumy', quip: 'EJ, TO BYŁA MGIEŁKA!', bag: 'hulajnoga',
+  { id: 'wiki', name: 'Wiki', type: 'perfumy', quip: 'EJ, TO BYŁA MGIEŁKA!',
     look: { H: 66, skin: '#f1c7a5', hair: '#ff7ab8', hairStyle: 'bob', top: '#f4f4f0', topStyle: 'crop', bottom: '#8fb8e8',
       bottomLen: 'shorts', shoes: '#f4f4f0', lips: '#ff5a8a', blush: 1, carry: 'phone' } },
-  { id: 'kuba', name: 'Student Kuba', type: 'kebab', quip: 'NO DOBRA, ZAWIJAM', bag: 'plecak', bagC: '#3aa86a',
+  { id: 'kuba', name: 'Student Kuba', type: 'kebab', quip: 'NO DOBRA, ZAWIJAM',
     look: { H: 71, skin: '#f1c7a5', hair: '#5a3a1e', hairStyle: 'messy', beard: 'stubble', top: '#6c8fe0', topStyle: 'tee',
       pattern: 'logo', bottom: '#3a3a44', bottomLen: 'shorts', shoes: '#f4f4f0', acc: ['headphones'], tired: 1, carry: 'torba' } },
   { id: 'janusz', name: 'Pan Janusz', type: 'kebab', quip: 'TYLKO ŻONIE NIE MÓWIĆ',
@@ -166,9 +166,6 @@ const CAST = [
     look: { H: 75, skin: '#f1c7a5', hair: '#2b1d14', hairStyle: 'side', temples: '#9a9a9a', top: '#ffffff', topStyle: 'shirt',
       sleeves: 'rolled', bottom: '#2a3a5a', bottomLen: 'long', shoes: '#3a2a1c', book: '#c0392b' } },
 ];
-// bagaże na podłodze: w którym pasie przejścia leżą i ile miejsca zajmują
-const BAGS = { plecak: { lane: 1, w: 12 }, walizka: { lane: 0, w: 16 }, wozek: { lane: 0, w: 14 }, skrzynka: { lane: 1, w: 18 },
-  kostka: { lane: 0, w: 18 }, hulajnoga: { lane: 1, w: 24 } };
 // reklamy nad oknami
 const ADS = [{ t: 'UMYJ', bg: '#f2c230', fg: '#1d1a26' }, { t: 'PACHY', bg: '#d8323a', fg: '#ffffff' }, { t: 'SZLAM', bg: '#3a7a3a', fg: '#d8f03a' },
   { t: '18.12', bg: '#2a3a6a', fg: '#ffd84a' }, { t: 'KEBAB', bg: '#e87a2a', fg: '#ffffff' }, { t: 'ZOO', bg: '#7a5ac8', fg: '#ffffff' }];
@@ -231,22 +228,15 @@ function pickCast(on, sit) {
   return pool.length ? pick(pool) : null;               // nikt nie pasuje: miejsce zostaje puste
 }
 function setCast(p, c) {
-  const others = S.ps.filter(q => q !== p && !q.empty && q.cast);
   const look = Object.assign({ side: Math.random() < .5 ? -1 : 1 }, c.look);
-  Object.assign(p, { cast: c, type: c.type, look, rafal: c.id === 'rafal', bag: null });
+  Object.assign(p, { cast: c, type: c.type, look, rafal: c.id === 'rafal' });
   if (p.rafal) rafalSeen = true;
-  // bagaż na podłodze zastawia jeden pas przejścia (nigdy oba naraz i nie na samym końcu, gdzie sypia Pan Henio)
-  if (c.bag && p.cx < 280 && Math.random() < .6) {
-    const lane = BAGS[c.bag].lane, bx = p.cx + ri(-5, 5);
-    if (!others.some(q => q.bag && q.bag.lane !== lane && Math.abs(q.bag.x - bx) < 36)) p.bag = { lane, x: bx, kind: c.bag, c: c.bagC || '#6c8fe0' };
-  }
-  if (p.bag && p.bag.kind === 'kostka') look.acc = [];      // kostka stoi na podłodze, więc nie ma jej na plecach
   return p;
 }
 function newPass(p, t) {
   Object.assign(p, { st: 'idle', t, emit: 0, closing: 0, fade: 1, leave: false, empty: false, argue: 0, argueT: 0 });
   const c = pickCast(S.ps.filter(q => q !== p && !q.empty && q.cast), p.sit);
-  if (!c) return Object.assign(p, { empty: true, cast: null, type: null, bag: null, rafal: false });
+  if (!c) return Object.assign(p, { empty: true, cast: null, type: null, rafal: false });
   setCast(p, c);
   if (p.rafal && state === 'run') setTimeout(() => pop('WSIADA RAFAŁ TRZASKOWSKI'), 900);
   return p;
@@ -306,7 +296,6 @@ function updPass(p, dt) {
 /* przeszkody w przejściu: bagaże, śpiący Pan Henio (bliższy pas), chodząca Pani Halinka (dalszy pas) */
 function obstacles() {
   const o = [];
-  for (const p of S.ps) if (p.bag && !p.empty && p.fade > .5) o.push({ x: p.bag.x, w: BAGS[p.bag.kind].w, lane: p.bag.lane });
   if (S.bum && !S.bum.out) o.push({ x: S.bum.x, w: 38, lane: 0 });
   if (S.gruby.mode !== 'sit') o.push({ x: S.gruby.x, w: 22, lane: 1 });
   for (const p of S.poops) o.push({ x: p.x, w: 8, lane: 0 });
@@ -1510,8 +1499,12 @@ const CARDS = [
     draw() { S.piwo = { emit: 2, out: 0 }; drawPiwo(); } },
   { name: 'PIKUŚ', desc: 'Kuca? Przegoń go. Kupę zbierz. Na przystanku wyprowadź.', r: [74, 116],
     draw() { drawPoop({ x: 114 }); outlined(44, 112, () => dogArt(92, 172, 1, 'squat', S.time)); bubble(92, 142, '!', '#c89050', OUT); } },
-  { name: 'BAGAŻE', desc: 'Walizki i plecaki zawalają przejście. Trzeba je obejść.', r: [74, 116],
-    draw() { drawBag({ x: 89, lane: 0, kind: 'walizka', c: '#2a6ad8' }, 1); drawBag({ x: 112, lane: 0, kind: 'plecak', c: '#3aa86a' }, 1); } },
+  { name: 'TY', desc: 'Z dezodorantem. Stukaj w ludzi, okna i podłogę. Lepiej nie psikać na oślep.', r: [74, 60],
+    draw() {
+      const keep = Object.assign({}, P);
+      Object.assign(P, { x: 100, ly: FY, dir: 1, bend: 0, moving: false, walk: 0, reach: 0, spray: 0, argue: 0 });
+      try { drawPlayer(); } finally { Object.assign(P, keep); }
+    } },
 ];
 const CARD_W = 52, CARD_H = 88;
 let introSeen = false;
@@ -1548,27 +1541,6 @@ function drawCloud(c) {
   ctx.globalAlpha = 1;
   if (c.pink) { if (r >= 4) { R(cx - 1, cy - 2, 1, 3, '#ffffff'); R(cx - 2, cy - 1, 3, 1, '#ffffff'); } return; }
   if (r >= 4) { R(cx - 2, cy - 1, 1, 2, OUT); R(cx + 2, cy - 1, 1, 2, OUT); R(cx - 1, cy + 2, 3, 1, OUT); }
-}
-
-function bagArt(b) {
-  const x = b.x, y = LANE_Y[b.lane], c = b.c;
-  switch (b.kind) {
-    case 'plecak': R(x - 5, y - 13, 10, 13, c); R(x - 5, y - 13, 10, 3, shade(c, .75)); R(x - 5, y - 13, 2, 13, shade(c, .75)); R(x - 3, y - 7, 6, 4, shade(c, .85)); R(x - 1, y - 15, 2, 2, shade(c, .6)); R(x - 4, y - 10, 1, 1, '#dddddd'); break;
-    case 'walizka': R(x - 7, y - 20, 14, 18, c); R(x - 7, y - 20, 14, 1, shade(c, 1.2)); R(x - 7, y - 20, 2, 18, shade(c, .78)); R(x - 7, y - 12, 14, 1, shade(c, .75));
-      R(x - 3, y - 25, 6, 1, '#5a5e68'); R(x - 3, y - 25, 1, 5, '#5a5e68'); R(x + 2, y - 25, 1, 5, '#5a5e68');
-      R(x - 4, y - 18, 3, 3, '#ffd84a'); R(x + 1, y - 9, 4, 3, '#4fc3f7'); R(x - 6, y - 2, 2, 2, '#22262e'); R(x + 4, y - 2, 2, 2, '#22262e'); break;
-    case 'wozek': R(x - 5, y - 18, 10, 15, '#b03a48'); for (let i = 0; i < 3; i++) { R(x - 5, y - 16 + i * 5, 10, 1, '#f4f0e0'); R(x - 3 + i * 3, y - 18, 1, 15, '#2a3a5a'); }
-      R(x - 5, y - 19, 10, 2, '#7a2832'); R(x + 5, y - 27, 1, 25, '#6a6e78'); R(x + 3, y - 28, 4, 2, '#22262e'); R(x - 6, y - 3, 4, 3, '#22262e'); R(x + 2, y - 3, 4, 3, '#22262e'); break;
-    case 'skrzynka': R(x - 9, y - 8, 18, 8, '#b88a4a'); R(x - 9, y - 5, 18, 1, '#8a6230'); R(x - 9, y - 8, 1, 8, '#8a6230'); R(x + 8, y - 8, 1, 8, '#8a6230');
-      for (let i = 0; i < 5; i++) { R(x - 8 + i * 3 + (i % 2), y - 11, 3, 3, '#e03a2e'); R(x - 7 + i * 3 + (i % 2), y - 12, 1, 1, '#4f9a3c'); } break;
-    case 'kostka': R(x - 9, y - 17, 18, 17, '#ff6fae'); R(x - 9, y - 17, 18, 2, '#ff9ac8'); R(x - 9, y - 17, 2, 17, '#d84a8a'); R(x - 9, y - 2, 18, 2, '#d84a8a'); text(x - 6, y - 11, 'JEMY', '#ffffff'); break;
-    case 'hulajnoga': R(x - 10, y - 4, 19, 2, '#6fe0c0'); R(x - 12, y - 4, 4, 4, '#22262e'); R(x + 8, y - 4, 4, 4, '#22262e'); R(x + 8, y - 26, 2, 22, '#3a3f48'); R(x + 5, y - 27, 8, 2, '#22262e'); break;
-  }
-}
-function drawBag(b, alpha) {
-  const y = LANE_Y[b.lane];
-  R(b.x - BAGS[b.kind].w / 2 - 1, y - 1, BAGS[b.kind].w + 2, 2, 'rgba(0,0,0,.25)');
-  outlined(b.x - 48, y - 100, () => bagArt(b), alpha);
 }
 
 function drawBabcia() {
@@ -1820,7 +1792,6 @@ function draw() {
   for (const c of S.clouds) drawCloud(c);
   // przejście rysujemy od dalszego pasa do bliższego, żeby się dobrze zasłaniały
   const items = [];
-  for (const p of S.ps) if (p.bag && !p.empty) items.push({ y: LANE_Y[p.bag.lane], f: () => drawBag(p.bag, p.fade) });
   if (S.babcia) items.push({ y: S.babcia.mode === 'sit' ? 150 : LANE_Y[1] + .5, f: drawBabcia });
   if (S.gruby.mode !== 'sit') items.push({ y: LANE_Y[1] + .3, f: drawGruby });
   for (const p of S.poops) items.push({ y: 173, f: () => drawPoop(p) });
@@ -1959,12 +1930,27 @@ const music = {
 music.init();
 
 /* ---------- przebieg gry ---------- */
+/* pełny ekran na telefonie: przeglądarka pozwala o niego prosić tylko przy stuknięciu, więc prosimy przy każdym */
+const TOUCH = matchMedia('(pointer:coarse)').matches;
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsReq = () => { const e = document.documentElement; return e.requestFullscreen || e.webkitRequestFullscreen; };
+function goFull() {
+  if (!TOUCH || fsEl() || !fsReq()) return;
+  const lock = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} };
+  try { const r = fsReq().call(document.documentElement, { navigationUI: 'hide' }); if (r && r.then) r.then(lock).catch(() => {}); else lock(); } catch (e) {}
+}
+addEventListener('touchend', goFull, true);
+addEventListener('click', goFull, true);
+// gdzie pełnego ekranu nie ma (Messenger, Instagram, Safari na iPhonie), mówimy, jak go dostać
+if (TOUCH && !fsReq()) {
+  const inApp = /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram/i.test(navigator.userAgent);
+  $('fsTip').textContent = inApp ? 'PEŁNY EKRAN: ⋯ U GÓRY → OTWÓRZ W PRZEGLĄDARCE' : 'PEŁNY EKRAN: UDOSTĘPNIJ → DO EKRANU POCZĄTKOWEGO';
+  $('fsTip').hidden = false;
+}
 function startGame() {
   reset(); state = 'run'; ac();
   $('title').hidden = true; $('intro').hidden = true; $('over').hidden = true; $('pause').hidden = true; phoneClose(); introSeen = true;
-  if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement && document.documentElement.requestFullscreen) {
-    document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
-  }
+  goFull();
   const testStop = +new URLSearchParams(location.search).get('przystanek') - 1;   // do testów: ?przystanek=5
   if (testStop > 0) {
     S.stop = testStop; S.speed = Math.min(2.3, 1 + S.stop * .12);
@@ -2066,14 +2052,16 @@ cv.addEventListener('pointerdown', e => {
   const B = S.babcia;
   if (B && (B.mode === 'walk' || B.mode === 'sit')) {   // stuknięcie w Panią Halinkę: miejsce albo (na przystanku) wyproszenie
     const bx = B.mode === 'sit' ? SEAT_X : B.x;
-    if (Math.abs(gx - bx) < 10 && gy > 96 && gy < 166) { goDo(bx, 'babcia'); return; }
+    if (Math.abs(gx - bx) < 14 && gy > 92 && gy < 170) { goDo(bx, 'babcia'); return; }
   }
-  if (S.piwo && !S.piwo.out && Math.abs(gx - PIWO_X) < 12 && gy > WIN_TOP + 26 && gy < FY) { goDo(PIWO_X + 2, 'spray'); return; }   // stuknięcie w Pana z Piwkiem
-  if (S.dog && S.dog.mode !== 'out' && Math.abs(gx - S.dog.x) < 11 && gy > 156) { goDo(S.dog.x, 'dog'); return; }          // stuknięcie w psa
-  const poopT = S.poops.find(p => Math.abs(gx - p.x) < 8 && gy > 162);
+  if (S.piwo && !S.piwo.out && Math.abs(gx - PIWO_X) < 14 && gy > WIN_TOP + 30 && gy < FY + 4) { goDo(PIWO_X + 2, 'spray'); return; }   // stuknięcie w Pana z Piwkiem
+  if (S.dog && S.dog.mode !== 'out' && Math.abs(gx - S.dog.x) < 16 && gy > 148) { goDo(S.dog.x, 'dog'); return; }          // stuknięcie w psa
+  const poopT = S.poops.find(p => Math.abs(gx - p.x) < 12 && gy > 156);
   if (poopT) { goDo(poopT.x, { poop: poopT }); return; }                                                                // stuknięcie w kupę
-  if (S.gruby.mode === 'sit' && Math.abs(gx - SEAT_X) < 15 && gy > 88 && gy < FY) { goDo(SEAT_X, 'gruby'); return; }   // stuknięcie w Wieśka
-  if (gy >= WIN_TOP - 12 && gy <= WIN_TOP + 26 && gx >= 52) {          // stuknięcie w okno = uchyl je
+  if (S.gruby.mode === 'sit' && Math.abs(gx - SEAT_X) < 17 && gy > 86 && gy < FY + 4) { goDo(SEAT_X, 'gruby'); return; }   // stuknięcie w Wieśka
+  // stuknięcie w okno (cała szyba) = uchyl je; chyba że trafia w głowę albo uniesioną rękę pasażera
+  const inPass = S.ps.some(p => !p.empty && p.fade > .5 && Math.abs(gx - p.cx) < 13 && gy >= (p.st === 'up' ? geo(p).tt - REACH - 3 : geo(p).hy - 3));
+  if (gy >= WIN_TOP - 14 && gy <= WIN_BOT + 2 && gx >= 52 && !inPass) {
     const k = clamp(Math.floor((gx - 54) / 44), 0, 5);   // trzeba podejść pod okno
     goDo(WIN_X(k) + 20, { win: k });
     return;
