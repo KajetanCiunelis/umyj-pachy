@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<!--
+  Umyj pachy, człowiek: arcadówka w warszawskim autobusie
+  Wiersz źródłowy: „Ogłoszenia z Sztokholmu” (Umyj pachy człowiek), Kult Szlamu / Ściek nr 8
+  Gra: Kajetan. Muzyka: muzyka.md (prompty Suno). Plik muzak.mp3 w tym folderze zastępuje wbudowaną pętlę.
+-->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Umyj pachy, człowiek</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;
+  font-family:"Pixelify Sans",monospace;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{display:grid;place-items:center}
+#game{position:relative;width:min(100vw,calc(100dvh*16/9));aspect-ratio:16/9;container-type:inline-size;background:#111}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
+
+.hud{position:absolute;inset:0 0 auto 0;height:9cqw;display:flex;align-items:flex-start;justify-content:space-between;
+  padding:1.2cqw 1.6cqw;font-size:1.9cqw;line-height:1.5;pointer-events:none;text-shadow:.25cqw .25cqw 0 #000}
+.hud .l,.hud .r{display:flex;flex-direction:column;gap:.5cqw}
+.hud .r{align-items:flex-end}
+.meter{display:flex;align-items:center;gap:.8cqw}
+.bar{width:14cqw;height:1.4cqw;background:#222;border:.25cqw solid #fff}
+.bar i{display:block;height:100%;width:0;background:#9ccc3c}
+.bar.hot i{background:#e5533b}
+.btns{position:absolute;left:1cqw;bottom:1cqw;display:flex;flex-direction:column;align-items:flex-start;gap:.8cqw}
+.btns button[hidden]{display:none}
+.btns button{pointer-events:auto;font:inherit;font-size:1.6cqw;color:#fff;background:rgba(0,0,0,.6);border:.25cqw solid #fff;
+  padding:.6cqw .9cqw;cursor:pointer}
+.btns #straz{background:#0d2f6b;border-color:#ffd84a;color:#ffd84a}
+.btns #stopB{background:#d8323a;border-color:#ffd84a;color:#fff}
+.led{position:absolute;left:50%;top:1cqw;transform:translateX(-50%);background:#111;color:#ffa31a;font-size:1.6cqw;
+  padding:.5cqw 1.2cqw;border:.25cqw solid #333;white-space:nowrap;text-shadow:0 0 .6cqw #ff7a00;pointer-events:none}
+.led:empty{display:none}
+.phone{position:absolute;left:1cqw;top:9.5cqw;width:25cqw;background:#2a2d33;border:.4cqw solid #111;border-radius:1.6cqw;
+  padding:1.2cqw;box-shadow:.6cqw .6cqw 0 rgba(0,0,0,.5)}
+.phone[hidden]{display:none}
+.ph-screen{background:#9bbc6a;color:#1c2a10;font-size:1.45cqw;line-height:1.5;min-height:9cqw;padding:.8cqw;margin-bottom:1cqw;border:.3cqw solid #556b3a}
+.ph-screen b{font-size:2.4cqw;letter-spacing:.3cqw;font-weight:400}
+.ph-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:.6cqw}
+.ph-keys.msg,.ph-keys.line{grid-template-columns:repeat(2,1fr)}
+.ph-keys.stop,.ph-keys.what{grid-template-columns:1fr}
+.ph-keys button{font:inherit;font-size:1.7cqw;color:#eee;background:#4a4e57;border:0;border-bottom:.3cqw solid #1a1c20;
+  padding:.7cqw 0;cursor:pointer}
+.ph-keys button:active{transform:translateY(.2cqw);border-bottom-width:.1cqw}
+.ph-keys .call{background:#3a8a3a}.ph-keys .hang{background:#a83232}.ph-keys .wide{font-size:1.4cqw;padding:.9cqw .4cqw}
+.pop{position:absolute;left:50%;top:13cqw;transform:translateX(-50%);font-size:2.3cqw;color:#ffd84a;
+  text-shadow:.25cqw .25cqw 0 #000;opacity:0;pointer-events:none;white-space:nowrap}
+.pop.on{animation:pop .9s steps(6) forwards}
+@keyframes pop{0%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-3cqw)}}
+
+.banner{position:absolute;left:50%;top:18cqw;transform:translateX(-50%);text-align:center;background:#0d2f6b;
+  border:.4cqw solid #ffd84a;padding:1.4cqw 2.4cqw;opacity:0;pointer-events:none;transition:opacity .2s steps(2)}
+.banner.on{opacity:1}
+.banner small{display:block;font-size:1.6cqw;color:#ffd84a;margin-bottom:1cqw}
+.banner b{font-size:3cqw;font-weight:400}
+
+.screen{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(5,5,20,.72);padding:3cqw}
+.screen[hidden]{display:none}
+.screen h1{font-size:6.2cqw;line-height:1.25;margin:0 0 2cqw;font-weight:400;color:#9ccc3c;text-shadow:.5cqw .5cqw 0 #2f4a12}
+.screen h2{font-size:5cqw;margin:0 0 2cqw;font-weight:400;color:#e5533b;text-shadow:.4cqw .4cqw 0 #000}
+.screen p{font-size:1.9cqw;line-height:1.9;margin:0 auto 1.6cqw;max-width:62cqw}
+.screen .src{color:#aaa;font-size:1.5cqw}
+.help{list-style:none;margin:0 auto 1.4cqw;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.45cqw 2.4cqw;max-width:86cqw;text-align:left;font-size:1.5cqw;line-height:1.35}
+.help b{color:#ffd84a;font-weight:400}
+.screen h1{margin-bottom:1cqw;font-size:5cqw}
+.screen .lead{margin-bottom:1.2cqw;line-height:1.4;max-width:84cqw}
+#title .src{margin-bottom:.8cqw;line-height:1.4;max-width:92cqw}
+#title button{margin-bottom:.8cqw}
+.screen q{display:block;font-size:2.3cqw;line-height:1.6;color:#ffd84a;margin:0 auto 2cqw;max-width:60cqw}
+.screen .rec{color:#9ccc3c}
+.screen button{font:inherit;font-size:2.8cqw;color:#111;background:#ffd84a;border:0;box-shadow:.5cqw .5cqw 0 #8a6a00;
+  padding:1.4cqw 3cqw;cursor:pointer;margin-top:.6cqw}
+.screen button.ghost{background:transparent;color:#ffd84a;box-shadow:none;border:.3cqw solid #ffd84a;margin-left:1.4cqw}
+.screen button:active{transform:translate(.3cqw,.3cqw);box-shadow:.2cqw .2cqw 0 #8a6a00}
+.blink{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+#rotate{position:fixed;inset:0;display:none;place-items:center;text-align:center;background:#000;z-index:9;
+  font-size:14px;line-height:2;padding:24px;color:#ffd84a}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:grid}}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="cv" width="320" height="180" aria-label="Wnętrze autobusu z pasażerami"></canvas>
+
+  <div class="hud">
+    <div class="l">
+      <span class="meter">MDŁOŚCI <span class="bar" id="bar"><i id="barI"></i></span></span>
+      <span id="stop">PRZYSTANEK 1</span>
+      <span id="mints"></span>
+    </div>
+    <div class="r">
+      <span id="score">0</span>
+      <span id="combo"></span>
+    </div>
+  </div>
+  <div class="led" id="led"></div>
+  <div class="pop" id="pop"></div>
+  <div class="phone" id="phone" hidden><div class="ph-screen" id="phS"></div><div class="ph-keys" id="phK"></div></div>
+  <div class="banner" id="banner"><small>NÄSTA STATION</small><b id="bannerT"></b></div>
+  <div class="btns">
+    <button type="button" id="stopB" hidden>STOP: PANIE MIRKU!</button>
+    <button type="button" id="straz" hidden>☎ STRAŻ</button>
+    <button type="button" id="mute" aria-label="Dźwięk">♪ ON</button>
+    <button type="button" id="pauseB" aria-label="Pauza">II</button>
+  </div>
+
+  <div class="screen" id="title"><div>
+    <h1>UMYJ PACHY, CZŁOWIEK</h1>
+    <p class="lead">Lipiec, upał, pełny autobus. Nie daj smrodowi dojść do kierowcy, pana Mirka.</p>
+    <ul class="help">
+      <li><b>Spocony</b> łapie za uchwyt: psiknij dezodorantem</li>
+      <li><b>Smrodek</b> już leci: uchyl lufcik (wciąga po jednym)</li>
+      <li><b>Grażyna i Wiki</b> z perfumami: skonfiskuj w porę</li>
+      <li><b>Kuba i Janusz</b> jedzą: upomnij, czasem dwa razy</li>
+      <li><b>Pani Halinka</b> zamyka okna: zgoń Wieśka i ją posadź</li>
+      <li><b>Wiesiek</b> bez fotela chodzi i śmierdzi: psiknij go</li>
+      <li><b>Pan Henio i Pan z Piwkiem</b>: tylko straż miejska, ☎ 986</li>
+      <li><b>Kto czyta</b>, nie śmierdzi. Nie psikaj go.</li>
+      <li><b>Walizki i plecaki</b> trzeba obchodzić</li>
+      <li><b>Pikuś</b> kuca: przegoń. Kupę zbierz. Drzwi otwarte: wyprowadź</li>
+      <li><b>Pan Mirek</b> zielony? Daj mu miętówkę (są 3)</li>
+      <li><b>Przystanek</b>: drzwi otwarte, świeże powietrze</li>
+    </ul>
+    <p class="src">Stukaj w ludzi i okna. Klawisze: ← → · spacja · ↓ okno · F miejsce · G miętówka · Q telefon</p>
+    <button type="button" id="go">WSIĄDŹ</button>
+    <p class="src" id="bestT"></p>
+    <p class="src">„Ogłoszenia z Sztokholmu”, Kult Szlamu / Ściek nr 8</p>
+  </div></div>
+
+  <div class="screen" id="pause" hidden><div>
+    <h2>PAUZA</h2>
+    <button type="button" id="resume">DALEJ</button>
+  </div></div>
+
+  <div class="screen" id="over" hidden><div>
+    <h2 id="overH">KONIEC KURSU</h2>
+    <p id="overT"></p>
+    <q id="quote"></q>
+    <button type="button" id="again">JESZCZE RAZ</button>
+    <button type="button" id="shareB" class="ghost">UDOSTĘPNIJ</button>
+  </div></div>
+</div>
+<div id="rotate"><div>↻<br>OBRÓĆ TELEFON<br>AUTOBUS JEST POZIOMY</div></div>
+<script src="gra.js"></script>
+</body>
+</html>
