@@ -45,6 +45,7 @@ const MINT_HEAL = 35;    // o ile miętówka zbija mdłości
 const DOOR_HEAL = 25;    // o ile spadają mdłości na przystanku (otwarte drzwi, świeże powietrze)
 const WRONG_WINDOW = 8;  // w ilu sekundach dwa psiknięcia niewinnych kończą się kłótnią
 const ARGUE_T = 2;       // ile sekund kłótnia trzyma bohatera w miejscu
+const MUSIC_UP = .3;     // jaką część przyspieszenia gry dostaje muzyka (1 = tyle samo co gra, 0 = stałe tempo)
 
 const STOPS = ['Plac Wspólnego Oddechu', 'Rondo Wstydu', 'Aleja Antyperspirantów', 'Dworzec Pachowy',
   'Osiedle Ulgi', 'Skład Butelek', 'Most Bliskości', 'Pętla Sumienia', 'Zajezdnia Szlam'];
@@ -638,7 +639,7 @@ function update(dt) {
     if (S.stopT <= 0) {
       S.stop++; S.halt = S.stop === STOPS.length - 1 ? 3.5 : 2.6; S.swapped = false;
       S.speed = Math.min(2.3, 1 + S.stop * .12);
-      music.rate(S.speed);
+      music.rate(musicRate());
       sfx.bell(); sfx.hiss();
       banner(STOPS[S.stop % STOPS.length]);
       if (S.nausea > 1) { S.nausea = Math.max(0, S.nausea - DOOR_HEAL); setTimeout(() => pop('ŚWIEŻE POWIETRZE'), 700); }
@@ -1876,6 +1877,7 @@ const sfx = {
 
 /* muzyka: muzak.mp3 z folderu gry, a jeśli go nie ma, wbudowana pętla chiptune.
    Plik gra przez Web Audio, bo <audio loop> robi przy MP3 słyszalną przerwę na szwie. */
+const musicRate = () => 1 + (S.speed - 1) * MUSIC_UP;   // tempo muzyki: rośnie wolniej niż gra
 const MUZAK_LOOP = [1.4893, 65.5993];   // s: początek i koniec pętli w muzak.mp3 (128 bitów); null = zapętlaj cały plik
 const LEAD = { 0: 76, 2: 76, 4: 79, 6: 76, 8: 74, 10: 72, 16: 67, 18: 69, 20: 72, 22: 69, 24: 67, 26: 64 };
 const BASS = { 0: 48, 4: 48, 8: 43, 12: 43, 16: 45, 20: 45, 24: 41, 28: 43 };
@@ -1917,7 +1919,7 @@ const music = {
     this.next = AC.currentTime + .05;
     this.timer = setInterval(() => {
       while (this.next < AC.currentTime + .15) {
-        const st = this.step % 32, semi = Math.min(6, Math.floor(S.stop / 2)), sd = 60 / 132 / 4 / S.speed;
+        const st = this.step % 32, semi = Math.min(6, Math.floor(S.stop / 2)), sd = 60 / 132 / 4 / musicRate();
         if (LEAD[st] != null) osc('square', midi(LEAD[st] + semi), this.next, sd * 1.7, .035, musG);
         if (BASS[st] != null) osc('triangle', midi(BASS[st] + semi), this.next, sd * 3.6, .12, musG);
         if (st % 2 === 0) nz(this.next, .03, st % 8 === 0 ? .12 : .04, 'highpass', 7000, 1, musG);
@@ -1959,7 +1961,7 @@ function startGame() {
   }
   if (location.search.includes('pies')) dogBoards();
   if (location.search.includes('piwo')) piwoBoards();          // do testów: ?piwo          // do testów: ?pies
-  music.step = 0; music.start(); music.rate(S.speed);
+  music.step = 0; music.start(); music.rate(musicRate());
   sfx.bell(); banner(STOPS[S.stop % STOPS.length]);
 }
 function endGame() {
