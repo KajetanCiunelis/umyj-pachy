@@ -15,6 +15,14 @@ const WALL_BOT = 134;    // tu ściana styka się z podłogą; pasażerowie z gr
 const BGX = [64, 96, 134, 192, 222, 268];   // fotele pod oknami: pasażerowie w tle
 const WINS = [0, 1, 2, 3, 4, 5];
 const BEST_KEY = 'szlam-gry:umyj-pachy:best';
+const MODE_KEY = 'szlam-gry:umyj-pachy:tryb';
+// tryb telefonu (łatwiej trafić, cele zaznaczone) albo komputera; ?telefon / ?komputer wymusza
+let MOBILE = (() => {
+  if (/[?&]telefon\b/.test(location.search)) return true;
+  if (/[?&]komputer\b/.test(location.search)) return false;
+  try { const v = localStorage.getItem(MODE_KEY); if (v) return v === 'telefon'; } catch (e) {}
+  return matchMedia('(pointer:coarse)').matches;
+})();
 const LINES = [116, 175, 180, 190, 503, 518];   // numer linii widać na wyświetlaczu w autobusie
 const STOP_EVERY = 18;   // sekund jazdy między przystankami
 const PSPEED = 170;      // px/s gracza
@@ -46,6 +54,11 @@ const DOOR_HEAL = 25;    // o ile spadają mdłości na przystanku (otwarte drzw
 const WRONG_WINDOW = 8;  // w ilu sekundach dwa psiknięcia niewinnych kończą się kłótnią
 const ARGUE_T = 2;       // ile sekund kłótnia trzyma bohatera w miejscu
 const ANNOUNCE_T = 4;    // ile sekund przed przystankiem gong i zapowiedź na wyświetlaczu
+const MOB_SPLIT = 92;     // tryb telefonu: stuknięcie powyżej tej linii (px sceny) = okno, poniżej = ludzie i podłoga
+const MOB_REACH = 30;     // tryb telefonu: jak daleko od palca (px sceny) szukamy czegoś do zrobienia
+const MOB_SPEED = 1.35;   // tryb telefonu: bohater chodzi szybciej
+const MOB_WARN = 1.3;     // tryb telefonu: dłuższe ostrzeżenie przed smrodem
+const MOB_NAUSEA = .75;   // tryb telefonu: smrodek słabiej mdli kierowcę
 const MUSIC_UP = .3;     // jaką część przyspieszenia gry dostaje muzyka (1 = tyle samo co gra, 0 = stałe tempo)
 
 const STOPS = ['Plac Wspólnego Oddechu', 'Rondo Wstydu', 'Aleja Antyperspirantów', 'Dworzec Pachowy',
@@ -267,7 +280,7 @@ function updPass(p, dt) {
   if (p.st === 'idle' && p.t <= 0) {
     if (p.type === 'czysty') { p.t = 99; return; }
     const active = S.ps.filter(q => q.st === 'warn' || q.st === 'up' || q.st === 'spritz' || q.st === 'eat').length;
-    if (active < maxActive()) { p.st = 'warn'; p.t = (p.type === 'pot' ? .9 : 1.2) / Math.sqrt(S.speed); sfx.warn(); }
+    if (active < maxActive()) { p.st = 'warn'; p.t = (p.type === 'pot' ? .9 : 1.2) * (MOBILE ? MOB_WARN : 1) / Math.sqrt(S.speed); sfx.warn(); }
     else p.t = rand(.3, .8);
   } else if (p.st === 'warn' && p.t <= 0) {
     if (p.type === 'perfumy') { p.st = 'spritz'; p.t = .7; p.emit = 0; }
@@ -381,6 +394,30 @@ function act(what) {
   else if (what && S.win[what.win]) { P.reach = .35; openWindow(what.win); }
 }
 
+/* tryb telefonu: góra ekranu = okno w tej kolumnie; dół = najbliższa rzecz do zrobienia w zasięgu palca */
+function mobileCands() {
+  const o = [], halt = S.halt > 0, B = S.babcia, D = S.dog, G = S.gruby;
+  for (const p of S.ps) if (!p.empty && !p.leave && p.fade > .5 && ['warn', 'up', 'eat', 'spritz'].includes(p.st)) o.push({ x: p.cx, what: 'spray', w: 8 });
+  if (D && D.mode !== 'out' && (D.mode === 'squat' || (halt && !D.justIn))) o.push({ x: D.x, what: 'dog', w: 12 });
+  for (const p of S.poops) o.push({ x: p.x, what: { poop: p }, w: 8 });
+  if (B && (B.mode === 'walk' || B.mode === 'sit')) {
+    const bx = B.mode === 'sit' ? SEAT_X : B.x;
+    if (halt && !B.justIn) o.push({ x: bx, what: 'babcia', w: 12 });                     // drzwi otwarte: wyproś
+    else if (B.mode === 'walk' && G.mode !== 'sit') o.push({ x: bx, what: 'babcia', w: 4 });   // posadź
+  }
+  if (G.mode === 'sit' && B && B.mode === 'walk') o.push({ x: SEAT_X, what: 'gruby', w: 4 });
+  if (G.mode !== 'sit' && !(G.fresh > 0)) o.push({ x: G.x, what: 'spray', w: 2 });
+  if (S.piwo && !S.piwo.out) o.push({ x: PIWO_X + 2, what: 'spray', w: 0 });
+  return o;
+}
+function mobileTap(gx, gy) {
+  if (gx < CAB + 6) { goDo(CAB + 14, 'mint'); return; }
+  if (gy < MOB_SPLIT) { const k = clamp(Math.floor((gx - 54) / 44), 0, 5); goDo(WIN_X(k) + 20, { win: k }); return; }
+  let best = null, bs = 1e9;
+  for (const o of mobileCands()) { const d = Math.abs(gx - o.x); if (d <= MOB_REACH && d - o.w < bs) { bs = d - o.w; best = o; } }
+  if (best) goDo(best.x, best.what);
+  else goDo(gx, null);                                   // nic tu do zrobienia: tylko podejdź, bez psikania na oślep
+}
 function openWindow(k) {
   const w = S.win[k];
   if (!w || w.open > 0) return;
@@ -706,7 +743,7 @@ function update(dt) {
     }
     if (mv) {
       P.dir = mv;
-      const step = mv * Math.min(PSPEED * dt, P.tx !== null ? Math.abs(P.tx - P.x) : 99), nx = P.x + step;
+      const step = mv * Math.min(PSPEED * (MOBILE ? MOB_SPEED : 1) * dt, P.tx !== null ? Math.abs(P.tx - P.x) : 99), nx = P.x + step;
       const obs = obstacles(), other = 1 - P.lane;
       if (!blocked(obs, P.x, nx, P.lane)) P.x = nx;
       else if (!blocked(obs, P.x, P.x, other) && !blocked(obs, P.x, nx, other)) { P.lane = other; sfx.step(); }   // omija bokiem
@@ -789,7 +826,7 @@ function update(dt) {
     c.y = c.by + Math.sin(S.time * 3 + c.ph) * 2;
     c.r = Math.min(7, c.r + dt * 1.1);
     if (c.x < CAB + 4) {
-      c.dead = true; S.nausea += NAUSEA_HIT; S.shake = .18; sfx.cough();
+      c.dead = true; S.nausea += NAUSEA_HIT * (MOBILE ? MOB_NAUSEA : 1); S.shake = .18; sfx.cough();
       burst(CAB + 2, c.y, 6, ['#9ccc3c', '#6b8f2a']);
     }
   }
@@ -1539,7 +1576,41 @@ function renderIntro() {
     }
   } finally { ctx = prev; Object.assign(S, keep); }
 }
+function applyMode() {
+  $('modeB').textContent = MOBILE ? 'TRYB: TELEFON' : 'TRYB: KOMPUTER';
+  $('ctrlT').textContent = MOBILE ? 'GÓRA EKRANU TO OKNA, DÓŁ TO LUDZIE I PODŁOGA. STUKAJ W TO, CO MIGA.'
+    : 'Stukaj w ludzi i okna. Klawisze: ← → · spacja · ↓ okno · F miejsce · G miętówka · Q telefon';
+  $('introTip').textContent = MOBILE ? 'TELEFON: GÓRA EKRANU TO OKNA, DÓŁ TO LUDZIE. NA PRZYSTANKU WPADA ŚWIEŻE POWIETRZE.'
+    : 'Na przystanku drzwi się otwierają i wpada świeże powietrze.';
+}
 function fromTitle() { if (introSeen) startGame(); else showIntro(); }
+// narożniki celownika (tryb telefonu)
+function bracket(x0, y0, x1, y1, col) {
+  const L = 5;
+  for (const [c, o] of [[OUT, 1], [col, 0]]) {
+    R(x0 + o, y0 + o, L, 2, c); R(x0 + o, y0 + o, 2, L, c); R(x1 - L + 1 + o, y0 + o, L, 2, c); R(x1 - 1 + o, y0 + o, 2, L, c);
+    R(x0 + o, y1 - 1 + o, L, 2, c); R(x0 + o, y1 - L + 1 + o, 2, L, c); R(x1 - L + 1 + o, y1 - 1 + o, L, 2, c); R(x1 - 1 + o, y1 - L + 1 + o, 2, L, c);
+  }
+}
+function drawMarks() {
+  const on = Math.floor(S.time * 5) % 2, halt = S.halt > 0;
+  for (const p of S.ps) {
+    if (p.empty || p.leave || p.fade < 1 || !['warn', 'up', 'eat', 'spritz'].includes(p.st)) continue;
+    const g = geo(p), col = p.type === 'perfumy' ? '#f49ac1' : p.type === 'kebab' ? '#ffb84a' : '#e0ff3a';
+    bracket(p.cx - 15 - on, (p.st === 'up' ? g.tt - REACH - 3 : g.hy - 5) - on, p.cx + 15 + on, g.tt + 22 + on, col);
+  }
+  const want = new Set();                                       // okna, pod którymi leci smrodek
+  for (const c of S.clouds) if (!c.dead && c.x >= WIN_X(0) - 2 && c.x <= WIN_X(5) + WIN_W + 2) want.add(clamp(Math.floor((c.x - 54) / 44), 0, 5));
+  for (const k of want) if (!(S.win[k].open > 0)) {
+    const x = WIN_X(k), y = WIN_TOP + 22 + on;
+    bracket(x - 2 - on, WIN_TOP - 3 - on, x + WIN_W + 1 + on, WIN_TOP + 16 + on, '#ffd84a');
+    R(x + 18, y - 1, 4, 9, OUT); R(x + 19, y, 2, 7, '#ffd84a'); R(x + 16, y + 1, 8, 2, OUT); R(x + 17, y + 1, 6, 1, '#ffd84a'); R(x + 18, y, 4, 1, '#ffd84a');
+  }
+  const D = S.dog, B = S.babcia;
+  if (D && D.mode !== 'out' && (D.mode === 'squat' || (halt && !D.justIn))) bracket(D.x - 13 - on, 150 - on, D.x + 13 + on, 177 + on, D.mode === 'squat' ? '#ffb84a' : '#4fc3f7');
+  for (const p of S.poops) bracket(p.x - 9, 163, p.x + 9, 178, '#c89050');
+  if (B && halt && !B.justIn && (B.mode === 'walk' || B.mode === 'sit')) { const bx = B.mode === 'sit' ? SEAT_X : Math.round(B.x); bracket(bx - 13 - on, 98 - on, bx + 13 + on, 166 + on, '#4fc3f7'); }
+}
 function drawCloud(c) {
   const r = Math.round(c.r), cx = Math.round(c.x), cy = Math.round(c.y);
   const fill = c.beer ? '#e8c84a' : c.kebab ? '#e8a040' : c.pink ? '#f49ac1' : c.big ? '#b3b04a' : '#9ccc3c';
@@ -1812,6 +1883,7 @@ function draw() {
   if (state !== 'title') items.push({ y: P.ly + .2, f: drawPlayer });
   items.sort((a, b) => a.y - b.y).forEach(i => i.f());
   for (const q of S.parts) R(q.x, q.y, 1, 1, q.c);
+  if (MOBILE && (state === 'run' || state === 'pause')) drawMarks();
   drawCab();
 }
 
@@ -2016,6 +2088,8 @@ function resume() { if (state !== 'pause') return; state = 'run'; $('pause').hid
 
 $('go').onclick = fromTitle;
 $('castB').onclick = showIntro;
+$('modeB').onclick = () => { MOBILE = !MOBILE; try { localStorage.setItem(MODE_KEY, MOBILE ? 'telefon' : 'komputer'); } catch (e) {} applyMode(); };
+applyMode();
 $('ruszamy').onclick = startGame;
 $('again').onclick = startGame;
 $('shareB').onclick = share;
@@ -2063,6 +2137,7 @@ cv.addEventListener('pointerdown', e => {
   e.preventDefault();
   const r = cv.getBoundingClientRect();
   const gx = (e.clientX - r.left) / r.width * W, gy = (e.clientY - r.top) / r.height * H;
+  if (MOBILE) { mobileTap(gx, gy); return; }
   if (gx < CAB + 2) { goDo(CAB + 14, 'mint'); return; }   // stuknięcie w kabinę = miętówka
   const B = S.babcia;
   if (B && (B.mode === 'walk' || B.mode === 'sit')) {   // stuknięcie w Panią Halinkę: miejsce albo (na przystanku) wyproszenie
