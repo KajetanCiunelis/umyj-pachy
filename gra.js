@@ -59,7 +59,8 @@ const MOB_REACH = 30;     // tryb telefonu: jak daleko od palca (px sceny) szuka
 const MOB_SPEED = 1.35;   // tryb telefonu: bohater chodzi szybciej
 const MOB_WARN = 1.3;     // tryb telefonu: dłuższe ostrzeżenie przed smrodem
 const MOB_NAUSEA = .75;   // tryb telefonu: smrodek słabiej mdli kierowcę
-const MUSIC_UP = .3;     // jaką część przyspieszenia gry dostaje muzyka (1 = tyle samo co gra, 0 = stałe tempo)
+const MUSIC_UP = .3;
+const MOB_VEIL = .5;        // tryb telefonu: jak mocno przygasić wszystko, w co nie trzeba teraz stukać     // jaką część przyspieszenia gry dostaje muzyka (1 = tyle samo co gra, 0 = stałe tempo)
 
 const STOPS = ['Plac Wspólnego Oddechu', 'Rondo Wstydu', 'Aleja Antyperspirantów', 'Dworzec Pachowy',
   'Osiedle Ulgi', 'Skład Butelek', 'Most Bliskości', 'Pętla Sumienia', 'Zajezdnia Szlam'];
@@ -1062,7 +1063,7 @@ function buildInterior() {
   // pas z reklamami nad oknami
   R(0, 16, W, WIN_TOP - 16, '#c8ccd0'); R(0, 26, W, 1, '#b4b8bd');
   for (let x = CAB + 6; x < W; x += 5) R(x, 28, 3, 1, '#9aa0a6');   // nawiewy
-  ADS.forEach((a, i) => { const x = WIN_X(i) + 3; R(x, 16, 34, 8, a.bg); R(x, 16, 34, 1, shade(a.bg, 1.2)); text(x + ((35 - a.t.length * 4) >> 1), 17, a.t, a.fg); });
+  if (!MOBILE) ADS.forEach((a, i) => { const x = WIN_X(i) + 3; R(x, 16, 34, 8, a.bg); R(x, 16, 34, 1, shade(a.bg, 1.2)); text(x + ((35 - a.t.length * 4) >> 1), 17, a.t, a.fg); });
   // ściana pod oknami: szary laminat, pasek w barwach miasta, kratka nagrzewnicy
   R(CAB, WIN_BOT, W, 2, '#34373e');
   R(CAB, WIN_BOT + 2, W, 96 - WIN_BOT, '#e3e6e8'); R(CAB, WIN_BOT + 2, W, 1, '#f4f6f7');
@@ -1158,15 +1159,15 @@ function drawBackground() {
     R(cx, cy, 22, 4, '#ffffff'); R(cx + 4, cy - 2, 9, 2, '#ffffff'); R(cx + 12, cy - 1, 6, 1, '#ffffff'); R(cx + 2, cy + 4, 18, 1, '#e4f0f8'); }
   drawSkyline((S.scroll * .18) % SKYLINE_W);
   genScenery();
-  for (const it of SCN.mid) { const x = Math.round(it.x - S.scroll); if (x < W && x + it.w > 44) drawMid(it, x); }
-  for (const it of SCN.near) { const x = Math.round(it.x - S.scroll * NEARF); if (x < W + 20 && x > -10) drawNear(it, x); }
+  if (!MOBILE) for (const it of SCN.mid) { const x = Math.round(it.x - S.scroll); if (x < W && x + it.w > 44) drawMid(it, x); }
+  if (!MOBILE) for (const it of SCN.near) { const x = Math.round(it.x - S.scroll * NEARF); if (x < W + 20 && x > -10) drawNear(it, x); }
   const sx = Math.round(S.shelterX - S.scroll * NEARF); if (sx > -20 && sx < W + 40) drawShelter(sx);
-  for (let x = (S.time * 7 | 0) % 6; x < W; x += 6) R(x, 66 + (((x / 6) | 0) + (S.time * 5 | 0)) % 2, 3, 1, 'rgba(255,255,255,.22)');   // rozgrzane powietrze
+  if (!MOBILE) for (let x = (S.time * 7 | 0) % 6; x < W; x += 6) R(x, 66 + (((x / 6) | 0) + (S.time * 5 | 0)) % 2, 3, 1, 'rgba(255,255,255,.22)');   // rozgrzane powietrze
   ctx.translate(0, -dy);
   ctx.drawImage(intC, 0, 0);
   // uchylone lufciki: szyba pochylona do środka, przez nią i przez szparę u góry widać miasto
   S.win.forEach((w, k) => { if (w.open > 0) lufcikOpen(WIN_X(k)); });
-  if (S.winHint && S.stop < 2 && state === 'run') {   // na początku kursu: migający lufcik nad smrodkiem (albo nad bohaterem) i napis UCHYL
+  if (!MOBILE && S.winHint && S.stop < 2 && state === 'run') {   // na początku kursu: migający lufcik nad smrodkiem (albo nad bohaterem) i napis UCHYL
     const c = S.clouds.find(c => !c.pink && !c.dead && c.x > WIN_X(0));
     const k = clamp(Math.floor(((c ? c.x : P.x) - 54) / 44), 0, 5), x = WIN_X(k);
     if (!(S.win[k].open > 0)) {
@@ -1179,7 +1180,7 @@ function drawBackground() {
       text(x + 10, ay + 7, 'UCHYL', Y);
     }
   }
-  drawBgRow();
+  if (!MOBILE) drawBgRow();
   ctx.drawImage(frontC, 0, 0);
   drawStraps();
 }
@@ -1578,7 +1579,7 @@ function renderIntro() {
 }
 function applyMode() {
   $('modeB').textContent = MOBILE ? 'TRYB: TELEFON' : 'TRYB: KOMPUTER';
-  $('ctrlT').textContent = MOBILE ? 'GÓRA EKRANU TO OKNA, DÓŁ TO LUDZIE I PODŁOGA. STUKAJ W TO, CO MIGA.'
+  $('ctrlT').textContent = MOBILE ? 'GÓRA EKRANU TO OKNA, DÓŁ TO LUDZIE I PODŁOGA. STUKAJ W TO, CO JASNE I W RAMCE.'
     : 'Stukaj w ludzi i okna. Klawisze: ← → · spacja · ↓ okno · F miejsce · G miętówka · Q telefon';
   $('introTip').textContent = MOBILE ? 'TELEFON: GÓRA EKRANU TO OKNA, DÓŁ TO LUDZIE. NA PRZYSTANKU WPADA ŚWIEŻE POWIETRZE.'
     : 'Na przystanku drzwi się otwierają i wpada świeże powietrze.';
@@ -1592,24 +1593,38 @@ function bracket(x0, y0, x1, y1, col) {
     R(x0 + o, y1 - 1 + o, L, 2, c); R(x0 + o, y1 - L + 1 + o, 2, L, c); R(x1 - L + 1 + o, y1 - 1 + o, L, 2, c); R(x1 - 1 + o, y1 - L + 1 + o, 2, L, c);
   }
 }
-function drawMarks() {
-  const on = Math.floor(S.time * 5) % 2, halt = S.halt > 0;
+function mobileTargets() {
+  const t = [], halt = S.halt > 0, B = S.babcia, D = S.dog, G = S.gruby;
   for (const p of S.ps) {
     if (p.empty || p.leave || p.fade < 1 || !['warn', 'up', 'eat', 'spritz'].includes(p.st)) continue;
     const g = geo(p), col = p.type === 'perfumy' ? '#f49ac1' : p.type === 'kebab' ? '#ffb84a' : '#e0ff3a';
-    bracket(p.cx - 15 - on, (p.st === 'up' ? g.tt - REACH - 3 : g.hy - 5) - on, p.cx + 15 + on, g.tt + 22 + on, col);
+    t.push({ x0: p.cx - 16, y0: (p.st === 'up' ? g.tt - REACH - 12 : g.hy - 10), x1: p.cx + 16, y1: (p.sit ? SEAT_Y + 8 : FY + 2), col });
   }
   const want = new Set();                                       // okna, pod którymi leci smrodek
   for (const c of S.clouds) if (!c.dead && c.x >= WIN_X(0) - 2 && c.x <= WIN_X(5) + WIN_W + 2) want.add(clamp(Math.floor((c.x - 54) / 44), 0, 5));
-  for (const k of want) if (!(S.win[k].open > 0)) {
-    const x = WIN_X(k), y = WIN_TOP + 22 + on;
-    bracket(x - 2 - on, WIN_TOP - 3 - on, x + WIN_W + 1 + on, WIN_TOP + 16 + on, '#ffd84a');
-    R(x + 18, y - 1, 4, 9, OUT); R(x + 19, y, 2, 7, '#ffd84a'); R(x + 16, y + 1, 8, 2, OUT); R(x + 17, y + 1, 6, 1, '#ffd84a'); R(x + 18, y, 4, 1, '#ffd84a');
+  for (const k of want) if (!(S.win[k].open > 0)) { const x = WIN_X(k); t.push({ x0: x - 2, y0: WIN_TOP - 3, x1: x + WIN_W + 2, y1: WIN_BOT + 1, col: '#ffd84a', win: true }); }
+  if (D && D.mode !== 'out' && (D.mode === 'squat' || (halt && !D.justIn))) t.push({ x0: D.x - 14, y0: 148, x1: D.x + 14, y1: 179, col: D.mode === 'squat' ? '#ffb84a' : '#4fc3f7' });
+  for (const p of S.poops) t.push({ x0: p.x - 9, y0: 162, x1: p.x + 9, y1: 179, col: '#c89050' });
+  if (B && (B.mode === 'walk' || B.mode === 'sit') && halt && !B.justIn) { const bx = B.mode === 'sit' ? SEAT_X : Math.round(B.x); t.push({ x0: bx - 14, y0: 92, x1: bx + 14, y1: 168, col: '#4fc3f7' }); }
+  if (G.mode !== 'sit' && !(G.fresh > 0)) { const gx = Math.round(G.x); t.push({ x0: gx - 18, y0: 92, x1: gx + 18, y1: LANE_Y[1] + 3, col: '#e0ff3a' }); }
+  return t;
+}
+// zasłona: wszystko przygaszone poza bohaterem i tym, w co trzeba stuknąć
+const veilC = document.createElement('canvas'); veilC.width = W; veilC.height = H; const veilX = veilC.getContext('2d');
+function drawVeil(t) {
+  veilX.clearRect(0, 0, W, H); veilX.fillStyle = `rgba(12,14,26,${MOB_VEIL})`; veilX.fillRect(CAB, 0, W - CAB, H);
+  const x = Math.round(P.x), F = Math.round(P.ly);
+  veilX.clearRect(x - 12, F - 70, 24, 74);
+  for (const r of t) veilX.clearRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+  ctx.drawImage(veilC, 0, 0);
+}
+function drawMarks(t) {
+  const b = Math.floor(S.time * 3) % 2;
+  for (const r of t) {
+    bracket(r.x0, r.y0, r.x1, r.y1, r.col);
+    if (r.win) { const x = r.x0 + 20, y = WIN_TOP + 22 + b;   // strzałka w górę: uchyl
+      R(x - 2, y - 1, 4, 9, OUT); R(x - 1, y, 2, 7, r.col); R(x - 4, y + 1, 8, 2, OUT); R(x - 3, y + 1, 6, 1, r.col); R(x - 2, y, 4, 1, r.col); }
   }
-  const D = S.dog, B = S.babcia;
-  if (D && D.mode !== 'out' && (D.mode === 'squat' || (halt && !D.justIn))) bracket(D.x - 13 - on, 150 - on, D.x + 13 + on, 177 + on, D.mode === 'squat' ? '#ffb84a' : '#4fc3f7');
-  for (const p of S.poops) bracket(p.x - 9, 163, p.x + 9, 178, '#c89050');
-  if (B && halt && !B.justIn && (B.mode === 'walk' || B.mode === 'sit')) { const bx = B.mode === 'sit' ? SEAT_X : Math.round(B.x); bracket(bx - 13 - on, 98 - on, bx + 13 + on, 166 + on, '#4fc3f7'); }
 }
 function drawCloud(c) {
   const r = Math.round(c.r), cx = Math.round(c.x), cy = Math.round(c.y);
@@ -1872,7 +1887,8 @@ function draw() {
   drawPiwo();
   for (const p of S.ps) if (!p.empty && !p.sit) R(p.cx - 10, FY - 1, 20, 3, `rgba(0,0,0,${.24 * p.fade})`);
   for (const p of S.ps) if (!p.empty) drawPass(p);
-  for (const c of S.clouds) drawCloud(c);
+  const clean = MOBILE && (state === 'run' || state === 'pause');
+  if (!clean) for (const c of S.clouds) drawCloud(c);
   // przejście rysujemy od dalszego pasa do bliższego, żeby się dobrze zasłaniały
   const items = [];
   if (S.babcia) items.push({ y: S.babcia.mode === 'sit' ? 150 : LANE_Y[1] + .5, f: drawBabcia });
@@ -1883,7 +1899,7 @@ function draw() {
   if (state !== 'title') items.push({ y: P.ly + .2, f: drawPlayer });
   items.sort((a, b) => a.y - b.y).forEach(i => i.f());
   for (const q of S.parts) R(q.x, q.y, 1, 1, q.c);
-  if (MOBILE && (state === 'run' || state === 'pause')) drawMarks();
+  if (clean) { const t = mobileTargets(); drawVeil(t); for (const c of S.clouds) drawCloud(c); drawMarks(t); }
   drawCab();
 }
 
@@ -2088,7 +2104,7 @@ function resume() { if (state !== 'pause') return; state = 'run'; $('pause').hid
 
 $('go').onclick = fromTitle;
 $('castB').onclick = showIntro;
-$('modeB').onclick = () => { MOBILE = !MOBILE; try { localStorage.setItem(MODE_KEY, MOBILE ? 'telefon' : 'komputer'); } catch (e) {} applyMode(); };
+$('modeB').onclick = () => { MOBILE = !MOBILE; intReady = false; try { localStorage.setItem(MODE_KEY, MOBILE ? 'telefon' : 'komputer'); } catch (e) {} applyMode(); };
 applyMode();
 $('ruszamy').onclick = startGame;
 $('again').onclick = startGame;
