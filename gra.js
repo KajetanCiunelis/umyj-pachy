@@ -16,6 +16,7 @@ const BGX = [64, 96, 134, 192, 222, 268];   // fotele pod oknami: pasażerowie w
 const WINS = [0, 1, 2, 3, 4, 5];
 const BEST_KEY = 'szlam-gry:umyj-pachy:best';
 const MODE_KEY = 'szlam-gry:umyj-pachy:tryb';
+const TIPS_KEY = 'szlam-gry:umyj-pachy:tips';
 // tryb telefonu (łatwiej trafić, cele zaznaczone) albo komputera; ?telefon / ?komputer wymusza
 let MOBILE = (() => {
   if (/[?&]telefon\b/.test(location.search)) return true;
@@ -54,13 +55,14 @@ const DOOR_HEAL = 25;    // o ile spadają mdłości na przystanku (otwarte drzw
 const WRONG_WINDOW = 8;  // w ilu sekundach dwa psiknięcia niewinnych kończą się kłótnią
 const ARGUE_T = 2;       // ile sekund kłótnia trzyma bohatera w miejscu
 const ANNOUNCE_T = 4;    // ile sekund przed przystankiem gong i zapowiedź na wyświetlaczu
-const MOB_SPLIT = 92;     // tryb telefonu: stuknięcie powyżej tej linii (px sceny) = okno, poniżej = ludzie i podłoga
-const MOB_REACH = 30;     // tryb telefonu: jak daleko od palca (px sceny) szukamy czegoś do zrobienia
+const MOB_LUFCIK_Y = WIN_TOP + 20; // tryb telefonu: pas samych lufcików (ponad głowami/rękami pasażerów)
+const MOB_REACH = 32;     // tryb telefonu: jak daleko od palca (px sceny) szukamy czegoś do zrobienia
 const MOB_SPEED = 1.35;   // tryb telefonu: bohater chodzi szybciej
 const MOB_WARN = 1.3;     // tryb telefonu: dłuższe ostrzeżenie przed smrodem
 const MOB_NAUSEA = .75;   // tryb telefonu: smrodek słabiej mdli kierowcę
-const MUSIC_UP = .3;
-const MOB_VEIL = .5;        // tryb telefonu: jak mocno przygasić wszystko, w co nie trzeba teraz stukać     // jaką część przyspieszenia gry dostaje muzyka (1 = tyle samo co gra, 0 = stałe tempo)
+const MOB_SLOW = .25;     // tryb telefonu: spowolnienie gry podczas rozmowy ze strażą
+const MOB_QUEUE = 3;      // tryb telefonu: ile kliknięć można zakolejkować naraz
+const MUSIC_UP = .3;      // jaką część przyspieszenia gry dostaje muzyka (1 = tyle samo co gra, 0 = stałe tempo)
 
 const STOPS = ['Plac Wspólnego Oddechu', 'Rondo Wstydu', 'Aleja Antyperspirantów', 'Dworzec Pachowy',
   'Osiedle Ulgi', 'Skład Butelek', 'Most Bliskości', 'Pętla Sumienia', 'Zajezdnia Szlam'];
@@ -211,7 +213,7 @@ function reset() {
   ids.forEach((id, i) => { const c = CAST.find(c => c.id === id); if (c && S.ps[i]) setCast(S.ps[i], c); });
   if (!S.ps.some(p => p.type === 'pot')) setCast(S.ps[0], pick(CAST.filter(c => c.type === 'pot')));   // ktoś musi się pocić
   S.line = pick(LINES); S.mints = MINTS; S.mintT = 0; S.wrong = 0; S.wrongT = -99;
-  P = { x: 160, tx: null, dir: 1, spray: 0, cd: 0, walk: 0, moving: false, onArrive: null, reach: 0, lane: 0, ly: LANE_Y[0], sorry: -9 };
+  P = { x: 160, tx: null, dir: 1, spray: 0, cd: 0, walk: 0, moving: false, onArrive: null, track: null, queue: [], taps: [], reach: 0, lane: 0, ly: LANE_Y[0], sorry: -9 };
 }
 reset();
 
@@ -281,7 +283,7 @@ function updPass(p, dt) {
   if (p.st === 'idle' && p.t <= 0) {
     if (p.type === 'czysty') { p.t = 99; return; }
     const active = S.ps.filter(q => q.st === 'warn' || q.st === 'up' || q.st === 'spritz' || q.st === 'eat').length;
-    if (active < maxActive()) { p.st = 'warn'; p.t = (p.type === 'pot' ? .9 : 1.2) * (MOBILE ? MOB_WARN : 1) / Math.sqrt(S.speed); sfx.warn(); }
+    if (active < maxActive()) { p.st = 'warn'; p.t = (p.type === 'pot' ? .9 : 1.2) * (MOBILE ? MOB_WARN : 1) / Math.sqrt(S.speed); sfx.warn(); maybeTip('start'); }
     else p.t = rand(.3, .8);
   } else if (p.st === 'warn' && p.t <= 0) {
     if (p.type === 'perfumy') { p.st = 'spritz'; p.t = .7; p.emit = 0; }
@@ -331,10 +333,89 @@ function burst(x, y, n, cols, spd = 60) {
   for (let i = 0; i < n; i++) S.parts.push({ x, y, vx: rand(-spd, spd), vy: rand(-spd, spd * .4), l: rand(.3, .6), c: pick(cols), g: 60 });
 }
 
-// gracz idzie do x i na miejscu robi akcję ('spray' albo { win: k })
+// gracz idzie do x i na miejscu robi akcję ('spray', { win: k }, itp.)
+function resolveTask(t) {
+  if (!t) return null;
+  const tr = t.track;
+  if (!tr) return clamp(t.x, CAB + 14, W - 10);
+  if (tr === 'mint') return S.mints > 0 ? CAB + 14 : null;
+  if (tr === 'babcia') {
+    const B = S.babcia;
+    if (!B || B.mode === 'out' || B.mode === 'toSeat') return null;
+    return clamp(B.mode === 'sit' ? SEAT_X : B.x, CAB + 14, W - 10);
+  }
+  if (tr === 'dog') {
+    const D = S.dog;
+    if (!D || D.mode === 'out') return null;
+    if (D.mode !== 'squat' && !(S.halt > 0 && !D.justIn)) return null;
+    return clamp(D.x, CAB + 14, W - 10);
+  }
+  if (tr === 'gruby') {
+    const G = S.gruby;
+    if (t.what === 'gruby') return G.mode === 'sit' ? clamp(SEAT_X, CAB + 14, W - 10) : null;
+    return G.mode !== 'sit' && !(G.fresh > 0) ? clamp(G.x, CAB + 14, W - 10) : null;
+  }
+  if (tr.pass) {
+    const p = tr.pass;
+    if (p.empty || p.leave || (MOBILE && !['warn', 'up', 'eat', 'spritz'].includes(p.st))) return null;
+    return clamp(p.cx, CAB + 14, W - 10);
+  }
+  if (tr.poop) return S.poops.includes(tr.poop) ? clamp(tr.poop.x, CAB + 14, W - 10) : null;
+  if (tr.win !== undefined) return S.win[tr.win] && !(S.win[tr.win].open > 0) ? clamp(WIN_X(tr.win) + 20, CAB + 14, W - 10) : null;
+  return clamp(t.x, CAB + 14, W - 10);
+}
+function sameTask(a, b) {
+  if (!a || !b) return false;
+  if (a.what !== b.what && !(a.what && b.what && ((a.what.win !== undefined && a.what.win === b.what.win) || (a.what.poop && a.what.poop === b.what.poop)))) return false;
+  if (a.track && b.track) {
+    if (a.track === b.track) return true;
+    if (a.track.pass && b.track.pass) return a.track.pass === b.track.pass;
+    if (a.track.poop && b.track.poop) return a.track.poop === b.track.poop;
+    if (a.track.win !== undefined && b.track.win !== undefined) return a.track.win === b.track.win;
+  }
+  return Math.abs((a.x || 0) - (b.x || 0)) < 10;
+}
+function clearQueue() { P.tx = null; P.onArrive = null; P.track = null; P.queue.length = 0; }
+function startTask(t) {
+  const rx = resolveTask(t);
+  if (rx === null) return false;
+  if (Math.abs(rx - P.x) < 5 && !(P.busy > 0 || P.argue > 0)) {
+    P.tx = null; P.onArrive = null; P.track = null;
+    act(t.what);
+    return true;
+  }
+  P.tx = rx; P.onArrive = t.what; P.track = t;
+  return true;
+}
+function nextQueued() {
+  while (P.queue.length) {
+    const t = P.queue.shift();
+    if (startTask(t)) {
+      if (P.tx !== null) return;   // idzie do tego celu; jeśli wykonał od razu, idzie po następny
+    }
+  }
+}
+function addRipple(x, y, col = '#ffd84a') { P.taps.push({ x, y, t: .4, col }); }
+function enqueue(task, urgent = false) {
+  if (task.what === 'straz') { addRipple(task.x, task.y ?? 120, '#4fc3f7'); callStraz(); return; }
+  addRipple(task.x, task.y ?? 120, task.col || '#ffd84a');
+  if (!MOBILE || urgent || task.what === null) {
+    clearQueue();
+    startTask(task);
+    return;
+  }
+  const cur = P.tx !== null ? P.track : null;
+  if (!cur && !(P.busy > 0 || P.argue > 0)) { startTask(task); return; }
+  if (cur && sameTask(cur, task)) return;
+  if (P.queue.some(q => sameTask(q, task))) return;
+  const maxWait = cur ? MOB_QUEUE - 1 : MOB_QUEUE;
+  if (P.queue.length >= maxWait) P.queue[P.queue.length - 1] = task;
+  else P.queue.push(task);
+}
 function goDo(x, what) {
   x = clamp(x, CAB + 14, W - 10);
-  if (Math.abs(x - P.x) < 4) { P.tx = null; act(what); }
+  P.track = null;
+  if (Math.abs(x - P.x) < 4) { P.tx = null; P.onArrive = null; act(what); }
   else { P.tx = x; P.onArrive = what; }
 }
 // ustąp miejsca Pani Halince: idzie usiąść i przez chwilę nie zamyka okien
@@ -373,7 +454,7 @@ function askGruby() {
   if (!B || B.mode === 'out') { sfx.stuck(); pop('WIESIEK: A DLA KOGO? NIE WIDZĘ TU STARSZYCH'); return; }
   if (S.time - G.askT > ASK_AGAIN) G.ask = 0;
   G.askT = S.time; P.reach = .3;
-  if (++G.ask < 2) { sfx.stuck(); pop(pick(['CHRRR… (WIESIEK UDAJE, ŻE ŚPI)', 'WIESIEK: NOGA MNIE BOLI', 'WIESIEK: JA ZARAZ WYSIADAM'])); return; }
+  if (++G.ask < (MOBILE ? 1 : 2)) { sfx.stuck(); pop(pick(['CHRRR… (WIESIEK UDAJE, ŻE ŚPI)', 'WIESIEK: NOGA MNIE BOLI', 'WIESIEK: JA ZARAZ WYSIADAM'])); return; }
   Object.assign(G, { mode: 'walk', ask: 0, free: FREE_T, x: SEAT_X - 8, dir: -1, emit: 1, fresh: 0 });
   const pts = 10 * mult(); S.score += pts; sfx.ding(2); pop(`WIESIEK: NO JUŻ, IDĘ SIĘ PRZEJŚĆ +${pts}`);
 }
@@ -395,29 +476,40 @@ function act(what) {
   else if (what && S.win[what.win]) { P.reach = .35; openWindow(what.win); }
 }
 
-/* tryb telefonu: góra ekranu = okno w tej kolumnie; dół = najbliższa rzecz do zrobienia w zasięgu palca */
-function mobileCands() {
-  const o = [], halt = S.halt > 0, B = S.babcia, D = S.dog, G = S.gruby;
-  for (const p of S.ps) if (!p.empty && !p.leave && p.fade > .5 && ['warn', 'up', 'eat', 'spritz'].includes(p.st)) o.push({ x: p.cx, what: 'spray', w: 8 });
-  if (D && D.mode !== 'out' && (D.mode === 'squat' || (halt && !D.justIn))) o.push({ x: D.x, what: 'dog', w: 12 });
-  for (const p of S.poops) o.push({ x: p.x, what: { poop: p }, w: 8 });
-  if (B && (B.mode === 'walk' || B.mode === 'sit')) {
-    const bx = B.mode === 'sit' ? SEAT_X : B.x;
-    if (halt && !B.justIn) o.push({ x: bx, what: 'babcia', w: 12 });                     // drzwi otwarte: wyproś
-    else if (B.mode === 'walk' && G.mode !== 'sit') o.push({ x: bx, what: 'babcia', w: 4 });   // posadź
-  }
-  if (G.mode === 'sit' && B && B.mode === 'walk') o.push({ x: SEAT_X, what: 'gruby', w: 4 });
-  if (G.mode !== 'sit' && !(G.fresh > 0)) o.push({ x: G.x, what: 'spray', w: 2 });
-  if (S.piwo && !S.piwo.out) o.push({ x: PIWO_X + 2, what: 'spray', w: 0 });
-  return o;
-}
+/* tryb telefonu: trafienie w ramkę celu (ludzie/podłoga) ma pierwszeństwo przed oknem; pas samego lufcika zawsze otwiera okno */
 function mobileTap(gx, gy) {
-  if (gx < CAB + 6) { goDo(CAB + 14, 'mint'); return; }
-  if (gy < MOB_SPLIT) { const k = clamp(Math.floor((gx - 54) / 44), 0, 5); goDo(WIN_X(k) + 20, { win: k }); return; }
+  if (gx < CAB + 6) { enqueue({ x: CAB + 14, y: 110, what: 'mint', track: 'mint', col: '#9ccc3c' }, true); return; }
+  // sam górny pas lufcików (ponad głowami i podniesionymi rękami)
+  if (gy <= MOB_LUFCIK_Y && gx >= 52) {
+    const k = clamp(Math.floor((gx - 54) / 44), 0, 5);
+    enqueue({ x: WIN_X(k) + 20, y: WIN_TOP + 12, what: { win: k }, track: { win: k }, col: '#ffd84a' });
+    return;
+  }
+  const cands = mobileTargets().filter(r => !r.win);
+  // 1. bezpośrednie trafienie w ramkę aktywnego celu (z marginesem pod palec)
   let best = null, bs = 1e9;
-  for (const o of mobileCands()) { const d = Math.abs(gx - o.x); if (d <= MOB_REACH && d - o.w < bs) { bs = d - o.w; best = o; } }
-  if (best) goDo(best.x, best.what);
-  else goDo(gx, null);                                   // nic tu do zrobienia: tylko podejdź, bez psikania na oślep
+  const pad = 8;
+  for (const r of cands) {
+    if (gx >= r.x0 - pad && gx <= r.x1 + pad && gy >= r.y0 - pad && gy <= r.y1 + pad) {
+      const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
+      const d = Math.hypot(gx - cx, (gy - cy) * .5) - (r.prio || 0);
+      if (d < bs) { bs = d; best = r; }
+    }
+  }
+  if (best) { enqueue(best.task); return; }
+  // 2. klik w szybę (gdy pod palcem nie ma aktywnego pasażera) otwiera okno
+  if (gy <= WIN_BOT + 4 && gx >= 52) {
+    const k = clamp(Math.floor((gx - 54) / 44), 0, 5);
+    enqueue({ x: WIN_X(k) + 20, y: WIN_TOP + 12, what: { win: k }, track: { win: k }, col: '#ffd84a' });
+    return;
+  }
+  // 3. najbliższy aktywny cel w zasięgu palca w poziomie
+  for (const r of cands) {
+    const d = Math.abs(gx - r.task.x);
+    if (d <= MOB_REACH && d - (r.prio || 0) < bs) { bs = d - (r.prio || 0); best = r; }
+  }
+  if (best) { enqueue(best.task); return; }
+  enqueue({ x: gx, y: Math.min(gy, 174), what: null, track: null, col: '#ffffff' });   // nic tu do zrobienia: podejdź, bez psikania na oślep
 }
 function openWindow(k) {
   const w = S.win[k];
@@ -437,6 +529,7 @@ function henioBoards() {
   const x = 290;                                  // zawsze na końcu autobusu
   S.bum = { x, emit: 1.5, out: 0 };
   pop('WSIADA PAN HENIO');
+  maybeTip('straz', 'PAN HENIO');
 }
 function henioLeaves(pts, msg) {
   S.bum.out = 1; S.score += pts; pop(`${msg} +${pts}`);
@@ -453,9 +546,19 @@ const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).
 function callStraz() {
   if (state !== 'run' || PH.open || S.straz || !strazNeeded()) return;
   PH.open = true; PH.num = '';
-  $('phone').hidden = false; phStage('dial');
+  $('phone').hidden = false;
+  $('phoneBg').hidden = !MOBILE;
+  if (MOBILE) {
+    sfx.ring();
+    music.rate(musicRate() * .75);
+    phStage('what');
+  } else phStage('dial');
 }
-function phoneClose() { PH.open = false; clearTimeout(PH.timer); $('phone').hidden = true; }
+function phoneClose() {
+  PH.open = false; clearTimeout(PH.timer);
+  $('phone').hidden = true; $('phoneBg').hidden = true;
+  if (state === 'run') music.rate(musicRate());
+}
 function phMsg(html, next, ms) { phStage('msg', html); clearTimeout(PH.timer); PH.timer = setTimeout(next, ms); }
 function phStage(stage, html) {
   PH.stage = stage;
@@ -469,10 +572,10 @@ function phStage(stage, html) {
   } else if (stage === 'msg') {
     s.innerHTML = html; btn('✕', 'hang', phoneClose);
   } else if (stage === 'what') {
-    s.innerHTML = 'STRAŻ MIEJSKA, SŁUCHAM.<br>CO ZGŁASZAMY?';
+    s.innerHTML = MOBILE ? `<small>☎ 986 · LINIA ${S.line} (ZWOLNIONE TEMPO)</small>CO ZGŁASZAMY?` : 'STRAŻ MIEJSKA, SŁUCHAM.<br>CO ZGŁASZAMY?';
     shuffle([...REPORTS, ...shuffle(NOT_OURS).slice(0, 1).map(d => [d, null])]).forEach(([label, kind]) => btn(label, 'wide', () => {
-      if (!kind) phMsg('TYM SIĘ NIE ZAJMUJEMY.<br>COŚ JESZCZE?', () => phStage('what'), 1500);
-      else { PH.kind = kind; phStage('line'); }
+      if (!kind) phMsg('TYM SIĘ NIE ZAJMUJEMY.<br>COŚ JESZCZE?', () => phStage('what'), 1300);
+      else { PH.kind = kind; phStage(MOBILE ? 'stop' : 'line'); }
     }));
     btn('✕', 'hang', phoneClose);
   } else if (stage === 'line') {
@@ -483,13 +586,13 @@ function phStage(stage, html) {
     }));
     btn('✕', 'hang', phoneClose);
   } else if (stage === 'stop') {
-    s.innerHTML = 'NA KTÓRY PRZYSTANEK<br>MAMY PRZYJECHAĆ?';
+    s.innerHTML = MOBILE ? `<small>☎ 986 · LINIA ${S.line}</small>NA KTÓRY PRZYSTANEK?` : 'NA KTÓRY PRZYSTANEK<br>MAMY PRZYJECHAĆ?';
     const right = nextStop();
     shuffle([right, ...shuffle(STOPS.filter(n => n !== right)).slice(0, 2)]).forEach(n => btn(n.toUpperCase(), 'wide', () => {
       if (n === nextStop()) {
         S.straz = { kind: PH.kind }; sfx.siren();
-        phMsg('PRZYJĘŁAM.<br>JEDZIEMY.', phoneClose, 1200);
-      } else phMsg(`STRAŻ POJECHAŁA NA<br>${n.toUpperCase()}.<br>DZWOŃ JESZCZE RAZ.`, phoneClose, 1800);
+        phMsg('PRZYJĘŁAM.<br>JEDZIEMY.', phoneClose, 1000);
+      } else phMsg(`STRAŻ POJECHAŁA NA<br>${n.toUpperCase()}.<br>DZWOŃ JESZCZE RAZ.`, phoneClose, 1600);
     }));
     btn('✕', 'hang', phoneClose);
   }
@@ -513,7 +616,7 @@ function wrongTap(p) {
   if (S.time - S.wrongT > WRONG_WINDOW) S.wrong = 0;
   S.wrong++; S.wrongT = S.time;
   if (S.wrong >= 2) {
-    S.wrong = 0; P.busy = ARGUE_T; P.argue = ARGUE_T; p.t = ARGUE_T; P.tx = null; P.onArrive = null;
+    S.wrong = 0; P.busy = ARGUE_T; P.argue = ARGUE_T; p.t = ARGUE_T; clearQueue();
     pop('KŁÓTNIA: ' + pick(ARGUE_LINES)); sfx.argue();
   } else { sfx.buzz(); pop(p.type === 'czysty' ? p.cast.quip : 'PUDŁO'); }
 }
@@ -557,7 +660,7 @@ function spray() {
     if (target.st === 'warn') {                    // zanim zaczął jeść: wystarczy poprosić
       S.combo++; const pts = 15 * mult(); S.score += pts; sfx.ding(S.combo);
       target.st = 'idle'; target.t = rand(6, 10) / S.speed; pop(`PROSZĘ NIE JEŚĆ W AUTOBUSIE +${pts}`);
-    } else if (++target.argue < 2) {               // już je: pierwszy raz się stawia
+    } else if (!MOBILE && ++target.argue < 2) {    // już je: na komputerze pierwszy raz się stawia
       target.argueT = 3; sfx.stuck(); pop('ALE JA GŁODNY!');
     } else {
       S.combo++; const pts = 20 * mult(); S.score += pts; sfx.ding(S.combo);
@@ -590,6 +693,7 @@ function spray() {
 function dogBoards() {
   S.dog = { x: 312, tx: rand(120, 260), dir: -1, mode: 'walk', t: 0, next: ri(3, 4), out: 0, justIn: S.halt > 0 };
   sfx.bark(); setTimeout(() => pop('WBIEGA PIKUŚ'), 600);
+  maybeTip('dog');
 }
 function updDog(dt) {
   for (const p of S.poops) if ((p.emit -= dt) <= 0) {
@@ -640,7 +744,7 @@ function requestStop() {
 /* Pan z Piwkiem: stoi tuż za kabiną, popija z puszki i chucha piwem w stronę kierowcy.
    Zwykły śmierdziel, tyle że nie da się go ani psiknąć, ani wyprosić: ruszy go tylko straż miejska (zgłoszenie „picie piwa”).
    Do przyjazdu straży pomaga uchylone okno nad nim. */
-function piwoBoards() { S.piwo = { emit: 2, out: 0 }; setTimeout(() => pop('WSIADA PAN Z PIWKIEM'), 900); }
+function piwoBoards() { S.piwo = { emit: 2, out: 0 }; setTimeout(() => pop('WSIADA PAN Z PIWKIEM'), 900); maybeTip('straz', 'PAN Z PIWKIEM'); }
 function updPiwo(dt) {
   const b = S.piwo; if (!b) return;
   if (b.out) { b.out += dt; if (b.out > 1.5) S.piwo = null; return; }
@@ -704,6 +808,7 @@ function update(dt) {
         const back = S.stop !== BABCIA_FROM; S.babciaBack = 0; babciaNow = true;
         S.babcia = { x: 300, dir: -1, v: 16, hook: 0, hk: 0, mode: 'walk', sit: 0, justIn: true };
         setTimeout(() => pop(back ? 'PANI HALINKA WRÓCIŁA' : 'PANI HALINKA PILNUJE OKIEN'), 1200);
+        if (!back) maybeTip('babcia');
       }
       // Henio nie wsiada na tym samym przystanku co Halinka
       if (!babciaNow && !S.bum && !S.piwo && S.stop >= HENIO_FROM && Math.random() < .55) henioBoards();
@@ -727,20 +832,35 @@ function update(dt) {
 
   // gracz
   P.cd = Math.max(0, P.cd - dt); P.spray = Math.max(0, P.spray - dt);
-  if (P.busy > 0) { P.busy -= dt; P.tx = null; }
+  if (P.busy > 0) { P.busy -= dt; P.tx = null; P.onArrive = null; P.track = null; }
   P.reach = Math.max(0, P.reach - dt); P.argue = Math.max(0, (P.argue || 0) - dt); P.bend = Math.max(0, (P.bend || 0) - dt);
+  if (P.taps.length) { for (const tp of P.taps) tp.t -= dt; P.taps = P.taps.filter(tp => tp.t > 0); }
   let mv = 0;
   const ty = LANE_Y[P.lane];
   if (P.ly !== ty) {                                  // przechodzi na drugi pas: wtedy nie idzie w bok
     P.ly += Math.sign(ty - P.ly) * Math.min(Math.abs(ty - P.ly), LANE_SPEED * dt); mv = 1;
-  } else if (P.busy > 0) { /* pomaga Panu Heniowi wysiąść */ } else {
+  } else if (P.busy > 0) { /* schylony / kłótnia */ } else {
     if (keys.left) mv -= 1;
     if (keys.right) mv += 1;
-    if (mv) { P.tx = null; P.onArrive = null; }
-    else if (P.tx !== null) {
-      const d = P.tx - P.x;
-      if (Math.abs(d) <= 2) { P.x = P.tx; P.tx = null; act(P.onArrive); P.onArrive = null; }
-      else mv = Math.sign(d);
+    if (mv) { clearQueue(); }
+    else {
+      if (P.tx === null && P.queue.length) nextQueued();
+      if (P.tx !== null) {
+        if (P.track) {
+          const rx = resolveTask(P.track);
+          if (rx === null) { P.tx = null; P.onArrive = null; P.track = null; nextQueued(); }
+          else P.tx = rx;
+        }
+        if (P.tx !== null) {
+          const d = P.tx - P.x, tol = P.track && (P.track.track === 'babcia' || P.track.track === 'dog' || P.track.track === 'gruby') ? 8 : 3;
+          if (Math.abs(d) <= tol) {
+            P.x = P.tx; const actNow = P.onArrive;
+            P.tx = null; P.onArrive = null; P.track = null;
+            act(actNow);
+            if (!(P.busy > 0 || P.argue > 0) && P.tx === null) nextQueued();
+          } else mv = Math.sign(d);
+        }
+      }
     }
     if (mv) {
       P.dir = mv;
@@ -1474,7 +1594,7 @@ function drawPass(p) {
   if (p.fade < 1) return;
   // dymki i efekty (bez konturu)
   const bubY = g.hy - (L.hat || L.hairStyle === 'curly' || L.hairStyle === 'bun' ? 17 : 13);
-  if (p.st === 'warn') bubble(cx, bubY, '!', p.type === 'perfumy' ? '#f49ac1' : p.type === 'kebab' ? '#e8a040' : '#ffd84a', OUT);
+  if (!MOBILE && p.st === 'warn') bubble(cx, bubY, '!', p.type === 'perfumy' ? '#f49ac1' : p.type === 'kebab' ? '#e8a040' : '#ffd84a', OUT);
   if (p.st === 'angry' || p.argue) bubble(cx, bubY, '?!', '#e5533b', '#ffffff');
   if (p.st === 'up') stinkLines(cx, g.tt, sit ? [-1, 1] : [L.side > 0 ? 1 : -1], '#c8ff3a', '#2f4a0a', true);
   if (p.st === 'eat') stinkLines(cx, g.hy + 8, [-1, 1], '#ffb84a', '#6a3410', false);
@@ -1577,53 +1697,158 @@ function renderIntro() {
     }
   } finally { ctx = prev; Object.assign(S, keep); }
 }
+/* ---------- kontekstowe podpowiedzi na telefonie (raz na typ zagrożenia) ---------- */
+const TIPS = {
+  start: { card: 'SPOCONY', h: 'JAK GRAĆ NA TELEFONIE', p: 'Stukaj w pasażerów z kolorową etykietą — możesz zakolejkować do 3 ruchów naraz. Stuknij w żółty lufcik u góry, żeby wciągnąć smrodek!' },
+  babcia: { card: 'PANI HALINKA', h: 'PANI HALINKA I WIESIEK', p: 'Halinka zamyka lufciki! Stuknij Wieśka z tyłu (FOTEL), a potem Halinkę, żeby usiadła — albo wyproś ją przy otwartych drzwiach.' },
+  straz: { card: 'PAN HENIO', h: 'WEZWIJ STRAŻ (986)', p: 'Na Pana Henia i Pana z Piwkiem dezodorant nie działa. Stuknij w nich albo w przycisk ☎ STRAŻ — podczas rozmowy czas zwalnia!' },
+  dog: { card: 'PIKUŚ', h: 'WBIEGA PIKUŚ!', p: 'Gdy kuca — stuknij go (SIO!). Kupę zbierz, a przy otwartych drzwiach (lub przyciskiem STOP) wyprowadź go z autobusu.' },
+};
+const seenTips = new Set((() => { try { return JSON.parse(localStorage.getItem(TIPS_KEY) || '[]'); } catch (e) { return []; } })());
+let tipQueue = [], activeTip = null;
+function saveTips() { try { localStorage.setItem(TIPS_KEY, JSON.stringify([...seenTips])); } catch (e) {} }
+function maybeTip(id, cardOverride) {
+  if (!MOBILE || seenTips.has(id) || !TIPS[id]) return;
+  seenTips.add(id); saveTips();
+  tipQueue.push({ ...TIPS[id], card: cardOverride || TIPS[id].card });
+  if (state === 'run' && !PH.open) openNextTip();
+}
+function openNextTip() {
+  if (!tipQueue.length || state !== 'run') return;
+  activeTip = tipQueue.shift();
+  state = 'tip';
+  $('tipH').textContent = activeTip.h;
+  $('tipP').textContent = activeTip.p;
+  $('tip').hidden = false;
+  renderTip();
+}
+function renderTip() {
+  if (!activeTip) return;
+  const c = CARDS.find(k => k.name === activeTip.card) || CARDS[0];
+  const keep = { babcia: S.babcia, bum: S.bum, piwo: S.piwo, nausea: S.nausea }, prev = ctx;
+  try {
+    const x = $('tipCv').getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingEnabled = false; x.fillStyle = '#1c2030'; x.fillRect(0, 0, CARD_W, CARD_H);
+    x.translate(-c.r[0], -c.r[1]); ctx = x; c.draw();
+  } finally { ctx = prev; Object.assign(S, keep); }
+}
+function closeTip() {
+  if (state !== 'tip') return;
+  activeTip = null; $('tip').hidden = true; state = 'run'; last = performance.now();
+  if (tipQueue.length) openNextTip();
+}
 function applyMode() {
+  $('game').classList.toggle('mobile', MOBILE);
+  for (const k in hudCache) delete hudCache[k];
   $('modeB').textContent = MOBILE ? 'TRYB: TELEFON' : 'TRYB: KOMPUTER';
-  $('ctrlT').textContent = MOBILE ? 'GÓRA EKRANU TO OKNA, DÓŁ TO LUDZIE I PODŁOGA. STUKAJ W TO, CO JASNE I W RAMCE.'
+  $('ctrlT').textContent = MOBILE ? 'Stukaj w cele z etykietą (możesz zakolejkować do 3 ruchów) i w lufciki u góry.'
     : 'Stukaj w ludzi i okna. Klawisze: ← → · spacja · ↓ okno · F miejsce · G miętówka · Q telefon';
-  $('introTip').textContent = MOBILE ? 'TELEFON: GÓRA EKRANU TO OKNA, DÓŁ TO LUDZIE. NA PRZYSTANKU WPADA ŚWIEŻE POWIETRZE.'
+  $('introTip').textContent = MOBILE ? 'Na przystanku drzwi się otwierają i wpada świeże powietrze. Telefon 986 zwalnia czas.'
     : 'Na przystanku drzwi się otwierają i wpada świeże powietrze.';
 }
-function fromTitle() { if (introSeen) startGame(); else showIntro(); }
+function fromTitle() { if (MOBILE || introSeen) startGame(); else showIntro(); }
 // narożniki celownika (tryb telefonu)
 function bracket(x0, y0, x1, y1, col) {
-  const L = 5;
+  const L = 4;
   for (const [c, o] of [[OUT, 1], [col, 0]]) {
-    R(x0 + o, y0 + o, L, 2, c); R(x0 + o, y0 + o, 2, L, c); R(x1 - L + 1 + o, y0 + o, L, 2, c); R(x1 - 1 + o, y0 + o, 2, L, c);
-    R(x0 + o, y1 - 1 + o, L, 2, c); R(x0 + o, y1 - L + 1 + o, 2, L, c); R(x1 - L + 1 + o, y1 - 1 + o, L, 2, c); R(x1 - 1 + o, y1 - L + 1 + o, 2, L, c);
+    R(x0 + o, y0 + o, L, 1, c); R(x0 + o, y0 + o, 1, L, c); R(x1 - L + 1 + o, y0 + o, L, 1, c); R(x1 + o, y0 + o, 1, L, c);
+    R(x0 + o, y1 + o, L, 1, c); R(x0 + o, y1 - L + 1 + o, 1, L, c); R(x1 - L + 1 + o, y1 + o, L, 1, c); R(x1 + o, y1 - L + 1 + o, 1, L, c);
   }
 }
 function mobileTargets() {
   const t = [], halt = S.halt > 0, B = S.babcia, D = S.dog, G = S.gruby;
   for (const p of S.ps) {
-    if (p.empty || p.leave || p.fade < 1 || !['warn', 'up', 'eat', 'spritz'].includes(p.st)) continue;
-    const g = geo(p), col = p.type === 'perfumy' ? '#f49ac1' : p.type === 'kebab' ? '#ffb84a' : '#e0ff3a';
-    t.push({ x0: p.cx - 16, y0: (p.st === 'up' ? g.tt - REACH - 12 : g.hy - 10), x1: p.cx + 16, y1: (p.sit ? SEAT_Y + 8 : FY + 2), col });
+    if (p.empty || p.leave || p.fade < .5 || !['warn', 'up', 'eat', 'spritz'].includes(p.st)) continue;
+    const g = geo(p);
+    const col = p.type === 'perfumy' ? '#f49ac1' : p.type === 'kebab' ? '#ffb84a' : '#e0ff3a';
+    const tag = p.type === 'perfumy' ? 'STOP' : p.type === 'kebab' ? 'EJ!' : 'PSIK';
+    const y0 = p.st === 'up' ? g.tt - REACH - 6 : g.hy - 6;
+    const y1 = p.sit ? SEAT_Y + 8 : FY + 2;
+    t.push({ x0: p.cx - 15, y0, x1: p.cx + 15, y1, col, tag, prio: 8,
+      task: { x: p.cx, y: (y0 + y1) / 2, what: 'spray', track: { pass: p }, col } });
   }
-  const want = new Set();                                       // okna, pod którymi leci smrodek
+  const want = new Set();                                       // lufciki, pod którymi leci smrodek
   for (const c of S.clouds) if (!c.dead && c.x >= WIN_X(0) - 2 && c.x <= WIN_X(5) + WIN_W + 2) want.add(clamp(Math.floor((c.x - 54) / 44), 0, 5));
-  for (const k of want) if (!(S.win[k].open > 0)) { const x = WIN_X(k); t.push({ x0: x - 2, y0: WIN_TOP - 3, x1: x + WIN_W + 2, y1: WIN_BOT + 1, col: '#ffd84a', win: true }); }
-  if (D && D.mode !== 'out' && (D.mode === 'squat' || (halt && !D.justIn))) t.push({ x0: D.x - 14, y0: 148, x1: D.x + 14, y1: 179, col: D.mode === 'squat' ? '#ffb84a' : '#4fc3f7' });
-  for (const p of S.poops) t.push({ x0: p.x - 9, y0: 162, x1: p.x + 9, y1: 179, col: '#c89050' });
-  if (B && (B.mode === 'walk' || B.mode === 'sit') && halt && !B.justIn) { const bx = B.mode === 'sit' ? SEAT_X : Math.round(B.x); t.push({ x0: bx - 14, y0: 92, x1: bx + 14, y1: 168, col: '#4fc3f7' }); }
-  if (G.mode !== 'sit' && !(G.fresh > 0)) { const gx = Math.round(G.x); t.push({ x0: gx - 18, y0: 92, x1: gx + 18, y1: LANE_Y[1] + 3, col: '#e0ff3a' }); }
+  for (const k of want) if (!(S.win[k].open > 0)) {
+    const x = WIN_X(k);
+    t.push({ x0: x - 1, y0: WIN_TOP - 2, x1: x + WIN_W + 1, y1: WIN_TOP + 17, col: '#ffd84a', win: true, k,
+      task: { x: x + 20, y: WIN_TOP + 10, what: { win: k }, track: { win: k }, col: '#ffd84a' } });
+  }
+  if (D && D.mode !== 'out' && (D.mode === 'squat' || (halt && !D.justIn))) {
+    const dx = Math.round(D.x), col = D.mode === 'squat' ? '#ffb84a' : '#4fc3f7';
+    t.push({ x0: dx - 14, y0: 146, x1: dx + 14, y1: 178, col, tag: D.mode === 'squat' ? 'SIO!' : 'DRZWI!', prio: 12,
+      task: { x: D.x, y: 162, what: 'dog', track: 'dog', col } });
+  }
+  for (const p of S.poops) {
+    t.push({ x0: p.x - 10, y0: 160, x1: p.x + 10, y1: 178, col: '#c89050', tag: 'ZBIERZ', prio: 10,
+      task: { x: p.x, y: 170, what: { poop: p }, track: { poop: p }, col: '#c89050' } });
+  }
+  if (B && (B.mode === 'walk' || B.mode === 'sit')) {
+    const bx = B.mode === 'sit' ? SEAT_X : Math.round(B.x);
+    if (halt && !B.justIn) {
+      t.push({ x0: bx - 14, y0: 96, x1: bx + 14, y1: 166, col: '#4fc3f7', tag: 'DRZWI!', prio: 12,
+        task: { x: bx, y: 130, what: 'babcia', track: 'babcia', col: '#4fc3f7' } });
+    } else if (B.mode === 'walk' && G.mode !== 'sit' && S.time - (B.stoodT ?? -99) >= RESTED_T) {
+      t.push({ x0: bx - 14, y0: 100, x1: bx + 14, y1: 166, col: '#9ccc3c', tag: 'FOTEL', prio: 5,
+        task: { x: bx, y: 132, what: 'babcia', track: 'babcia', col: '#9ccc3c' } });
+    }
+  }
+  if (G.mode === 'sit' && B && B.mode === 'walk') {
+    t.push({ x0: SEAT_X - 18, y0: 84, x1: SEAT_X + 14, y1: FY + 2, col: '#ffd84a', tag: 'FOTEL', prio: 5,
+      task: { x: SEAT_X, y: 118, what: 'gruby', track: 'gruby', col: '#ffd84a' } });
+  } else if (G.mode !== 'sit' && !(G.fresh > 0)) {
+    const gx = Math.round(G.x);
+    t.push({ x0: gx - 16, y0: 94, x1: gx + 16, y1: LANE_Y[1] + 2, col: '#e0ff3a', tag: 'PSIK', prio: 3,
+      task: { x: G.x, y: 128, what: 'spray', track: 'gruby', col: '#e0ff3a' } });
+  }
+  if (S.bum && !S.bum.out && !S.straz) {
+    const bx = Math.round(S.bum.x);
+    t.push({ x0: bx - 20, y0: 152, x1: bx + 20, y1: 178, col: '#4fc3f7', tag: '986', prio: 4,
+      task: { x: bx, y: 164, what: 'straz', track: null, col: '#4fc3f7' } });
+  }
+  if (S.piwo && !S.piwo.out && !S.straz) {
+    t.push({ x0: PIWO_X - 14, y0: 66, x1: PIWO_X + 14, y1: FY + 2, col: '#4fc3f7', tag: '986', prio: 4,
+      task: { x: PIWO_X, y: 106, what: 'straz', track: null, col: '#4fc3f7' } });
+  }
   return t;
 }
-// zasłona: wszystko przygaszone poza bohaterem i tym, w co trzeba stuknąć
-const veilC = document.createElement('canvas'); veilC.width = W; veilC.height = H; const veilX = veilC.getContext('2d');
-function drawVeil(t) {
-  veilX.clearRect(0, 0, W, H); veilX.fillStyle = `rgba(12,14,26,${MOB_VEIL})`; veilX.fillRect(CAB, 0, W - CAB, H);
-  const x = Math.round(P.x), F = Math.round(P.ly);
-  veilX.clearRect(x - 12, F - 70, 24, 74);
-  for (const r of t) veilX.clearRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
-  ctx.drawImage(veilC, 0, 0);
-}
 function drawMarks(t) {
-  const b = Math.floor(S.time * 3) % 2;
+  const b = Math.floor(S.time * 4) % 2;
   for (const r of t) {
-    bracket(r.x0, r.y0, r.x1, r.y1, r.col);
-    if (r.win) { const x = r.x0 + 20, y = WIN_TOP + 22 + b;   // strzałka w górę: uchyl
-      R(x - 2, y - 1, 4, 9, OUT); R(x - 1, y, 2, 7, r.col); R(x - 4, y + 1, 8, 2, OUT); R(x - 3, y + 1, 6, 1, r.col); R(x - 2, y, 4, 1, r.col); }
+    if (r.win) {
+      // wyraźne podświetlenie samego lufcika + animowana strzałka w górę
+      R(r.x0, r.y0, r.x1 - r.x0, 2, r.col); R(r.x0, r.y1 - 1, r.x1 - r.x0, 2, r.col);
+      R(r.x0, r.y0, 2, r.y1 - r.y0, r.col); R(r.x1 - 1, r.y0, 2, r.y1 - r.y0, r.col);
+      const x = Math.round((r.x0 + r.x1) / 2), y = WIN_TOP + 5 - b;
+      R(x - 2, y + 1, 4, 8, OUT); R(x - 1, y + 2, 2, 6, r.col);
+      R(x - 4, y + 2, 8, 2, OUT); R(x - 3, y + 2, 6, 1, r.col); R(x - 2, y + 1, 4, 1, r.col);
+    } else {
+      bracket(r.x0, r.y0, r.x1, r.y1, r.col);
+      if (r.tag) {
+        const cx = clamp(Math.round((r.x0 + r.x1) / 2), CAB + 18, W - 18);
+        const by = Math.max(WIN_TOP + 18, Math.round(r.y0) - 9 - b);
+        bubble(cx, by, r.tag, r.col, OUT);
+      }
+    }
+  }
+  // wskaźniki zakolejkowanych akcji (1, 2, 3)
+  const queued = [];
+  if (P.tx !== null && P.onArrive) queued.push(P.track || { x: P.tx, y: 140, col: '#ffd84a' });
+  for (const q of P.queue) queued.push(q);
+  queued.forEach((q, i) => {
+    const rx = resolveTask(q);
+    if (rx === null) return;
+    const x = Math.round(rx), y = Math.round(q.y ?? 140);
+    R(x - 5, y - 5, 10, 9, OUT); R(x - 4, y - 4, 8, 7, i === 0 ? '#ffffff' : '#ffd84a');
+    text(x - 1, y - 3, String(i + 1), OUT);
+  });
+  // kręgi po dotknięciu ekranu (feedback dotykowy)
+  for (const tp of P.taps) {
+    const p = 1 - tp.t / .4, rad = Math.round(3 + p * 9);
+    ctx.globalAlpha = clamp(1 - p, 0, 1);
+    R(tp.x - rad, tp.y - rad, rad * 2, 1, tp.col); R(tp.x - rad, tp.y + rad, rad * 2, 1, tp.col);
+    R(tp.x - rad, tp.y - rad, 1, rad * 2, tp.col); R(tp.x + rad, tp.y - rad, 1, rad * 2, tp.col);
+    ctx.globalAlpha = 1;
   }
 }
 function drawCloud(c) {
@@ -1666,7 +1891,7 @@ function drawBabcia() {
     });
     const k = Math.ceil(B.sit);                         // ile jeszcze posiedzi
     for (let i = 0; i < Math.min(k, 12); i++) R(x - 8 + i * 2, top - 12, 1, 2, '#ffd84a');
-    if (S.halt > 0 && !B.justIn && Math.floor(S.time * 6) % 2) bubble(x, top - 24, '!', '#4fc3f7', OUT);
+    if (!MOBILE && S.halt > 0 && !B.justIn && Math.floor(S.time * 6) % 2) bubble(x, top - 24, '!', '#4fc3f7', OUT);
     return;
   }
   const x = Math.round(B.x), d = B.dir, hooking = B.hook > 0;
@@ -1697,7 +1922,7 @@ function drawBabcia() {
       R(x + d * 11 + (d > 0 ? -1 : 0), top + 30, 1, fy - top - 30, '#6b4a2a'); R(x + d * 11 + (d > 0 ? -2 : 0), top + 29, 3, 1, '#6b4a2a');
     }
   }, B.mode === 'out' ? clamp(1 - B.out / 2, 0, 1) : 1);
-  if (S.halt > 0 && !B.justIn && B.mode === 'walk' && Math.floor(S.time * 6) % 2) bubble(x, top - 18, '!', '#4fc3f7', OUT);   // drzwi otwarte: można wyprosić
+  if (!MOBILE && S.halt > 0 && !B.justIn && B.mode === 'walk' && Math.floor(S.time * 6) % 2) bubble(x, top - 18, '!', '#4fc3f7', OUT);   // drzwi otwarte: można wyprosić
 }
 
 /* --- Wiesiek: rozsiadł się na miejscu dla seniora i udaje, że śpi --- */
@@ -1773,8 +1998,8 @@ function drawDog() {
   const x = Math.round(D.x), y = 172;
   R(x - 8, y - 1, 16, 2, 'rgba(0,0,0,.25)');
   outlined(x - 48, y - 60, () => dogArt(x, y, D.dir, D.mode, S.time), D.mode === 'out' ? clamp(1 - D.out / 1.1, 0, 1) : 1);
-  if (D.mode === 'squat') bubble(x, y - 30, '!', '#c89050', OUT);
-  else if (S.halt > 0 && !D.justIn && D.mode !== 'out' && Math.floor(S.time * 6) % 2) bubble(x, y - 30, '!', '#4fc3f7', OUT);   // drzwi otwarte: można wyprowadzić
+  if (!MOBILE && D.mode === 'squat') bubble(x, y - 30, '!', '#c89050', OUT);
+  else if (!MOBILE && S.halt > 0 && !D.justIn && D.mode !== 'out' && Math.floor(S.time * 6) % 2) bubble(x, y - 30, '!', '#4fc3f7', OUT);   // drzwi otwarte: można wyprowadzić
 }
 function drawPoop(p) {
   const x = p.x, y = 175;
@@ -1887,8 +2112,7 @@ function draw() {
   drawPiwo();
   for (const p of S.ps) if (!p.empty && !p.sit) R(p.cx - 10, FY - 1, 20, 3, `rgba(0,0,0,${.24 * p.fade})`);
   for (const p of S.ps) if (!p.empty) drawPass(p);
-  const clean = MOBILE && (state === 'run' || state === 'pause');
-  if (!clean) for (const c of S.clouds) drawCloud(c);
+  for (const c of S.clouds) drawCloud(c);
   // przejście rysujemy od dalszego pasa do bliższego, żeby się dobrze zasłaniały
   const items = [];
   if (S.babcia) items.push({ y: S.babcia.mode === 'sit' ? 150 : LANE_Y[1] + .5, f: drawBabcia });
@@ -1899,7 +2123,7 @@ function draw() {
   if (state !== 'title') items.push({ y: P.ly + .2, f: drawPlayer });
   items.sort((a, b) => a.y - b.y).forEach(i => i.f());
   for (const q of S.parts) R(q.x, q.y, 1, 1, q.c);
-  if (clean) { const t = mobileTargets(); drawVeil(t); for (const c of S.clouds) drawCloud(c); drawMarks(t); }
+  if (MOBILE && (state === 'run' || state === 'pause' || state === 'tip')) drawMarks(mobileTargets());
   drawCab();
 }
 
@@ -1912,16 +2136,26 @@ function hud() {
   setT('stop', `PRZYSTANEK ${S.stop + 1} · ${29 + S.stop}°C`);
   const sz = strazNeeded() || S.straz ? (S.straz ? '☎ JADĄ…' : '☎ STRAŻ') : '';
   if (hudCache.sz !== sz) { hudCache.sz = sz; $('straz').hidden = !sz; if (sz) $('straz').textContent = sz; }
+  const szUrg = strazNeeded() && !S.straz;
+  if (hudCache.szUrg !== szUrg) { hudCache.szUrg = szUrg; $('straz').classList.toggle('urgent', szUrg); }
   const dogOn = !!(S.dog && S.dog.mode !== 'out');
   const stopOn = dogOn && !PH.open; if (hudCache.dog !== stopOn) { hudCache.dog = stopOn; $('stopB').hidden = !stopOn; }
-  setT('mints', 'MIĘTÓWKI ' + '●'.repeat(S.mints) + '○'.repeat(MINTS - S.mints));
+  const mintBtn = MOBILE && S.mints > 0 && !PH.open;
+  const mintTxt = `MIĘTÓWKA (${S.mints})`;
+  if (hudCache.mintBtn !== mintBtn || hudCache.mintTxt !== mintTxt) {
+    hudCache.mintBtn = mintBtn; hudCache.mintTxt = mintTxt;
+    $('mintB').hidden = !mintBtn; $('mintB').textContent = mintTxt;
+  }
+  const mintUrg = S.nausea >= 50 && S.mints > 0;
+  if (hudCache.mintUrg !== mintUrg) { hudCache.mintUrg = mintUrg; $('mintB').classList.toggle('urgent', mintUrg); }
+  setT('mints', MOBILE ? '' : 'MIĘTÓWKI ' + '●'.repeat(S.mints) + '○'.repeat(MINTS - S.mints));
   setT('led', S.reqHalt ? `${S.line} ▸ POSTÓJ NA ŻĄDANIE` : S.halt > 0 ? `${S.line} ▸ ${STOPS[S.stop % STOPS.length].toUpperCase()}` : S.announced ? `${S.line} ▸ ZARAZ: ${nextStop().toUpperCase()}` : `${S.line} ▸ NASTĘPNY: ${nextStop().toUpperCase()}`);
   const soon = !!S.announced && !(S.halt > 0); if (hudCache.soon !== soon) { hudCache.soon = soon; $('led').classList.toggle('soon', soon); }
   const n = Math.round(clamp(S.nausea, 0, 100));
   if (hudCache.n !== n) { hudCache.n = n; $('barI').style.width = n + '%'; $('bar').classList.toggle('hot', n > 66); }
 }
 let popTimer;
-function pop(t, long = false) { const e = $('pop'); e.textContent = t; e.classList.remove('on'); e.classList.toggle('long', long); void e.offsetWidth; e.classList.add('on'); clearTimeout(popTimer); popTimer = setTimeout(() => e.classList.remove('on'), long ? 2600 : 950); }
+function pop(t, long = false) { const e = $('pop'); e.textContent = t; e.classList.remove('on'); e.classList.toggle('long', long); void e.offsetWidth; e.classList.add('on'); clearTimeout(popTimer); popTimer = setTimeout(() => e.classList.remove('on'), long ? 2850 : 1600); }
 let bannerTimer;
 function banner(t, hint = '') { $('bannerT').textContent = t.toUpperCase(); $('bannerH').textContent = hint; $('banner').classList.add('on'); clearTimeout(bannerTimer); bannerTimer = setTimeout(() => $('banner').classList.remove('on'), 2600); }
 
@@ -2051,8 +2285,8 @@ if (TOUCH && !fsReq()) {
   $('fsTip').hidden = false;
 }
 function startGame() {
-  reset(); state = 'run'; ac();
-  $('title').hidden = true; $('intro').hidden = true; $('over').hidden = true; $('pause').hidden = true; phoneClose(); introSeen = true;
+  reset(); state = 'run'; ac(); tipQueue = []; activeTip = null;
+  $('title').hidden = true; $('intro').hidden = true; $('over').hidden = true; $('pause').hidden = true; $('tip').hidden = true; phoneClose(); introSeen = true;
   goFull();
   const testStop = +new URLSearchParams(location.search).get('przystanek') - 1;   // do testów: ?przystanek=5
   if (testStop > 0) {
@@ -2110,7 +2344,11 @@ $('ruszamy').onclick = startGame;
 $('again').onclick = startGame;
 $('shareB').onclick = share;
 $('resume').onclick = resume;
+$('mintB').onclick = () => { if (state === 'run') enqueue({ x: CAB + 14, y: 110, what: 'mint', track: 'mint', col: '#9ccc3c' }, true); };
 $('straz').onclick = callStraz;
+$('phoneBg').onclick = phoneClose;
+$('tipOk').onclick = closeTip;
+$('tip').onclick = e => { if (e.target === $('tip')) closeTip(); };
 $('stopB').onclick = requestStop;
 $('pauseB').onclick = () => (state === 'pause' ? resume() : pause());
 $('mute').onclick = () => {
@@ -2135,13 +2373,13 @@ addEventListener('keydown', e => {
   if (e.repeat && (e.code === 'Space' || e.code === 'ArrowUp')) return;
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
   else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
-  else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); if (state === 'run') spray(); else if (state === 'title') fromTitle(); else if (state === 'intro' || state === 'over') startGame(); }
+  else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); if (state === 'tip') closeTip(); else if (state === 'run') spray(); else if (state === 'title') fromTitle(); else if (state === 'intro' || state === 'over') startGame(); }
   else if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'KeyX') { e.preventDefault(); if (state === 'run') act({ win: Math.floor((P.x - 54) / 44) }); }
   else if (e.code === 'KeyQ' || e.code === 'KeyE') callStraz();
   else if (e.code === 'KeyF') { if (state === 'run') { if (S.gruby.mode === 'sit' && Math.abs(P.x - SEAT_X) < 18) askGruby(); else babciaAct(); } }
   else if (e.code === 'KeyG') { if (state === 'run') giveMint(); }
   else if (e.code === 'KeyR') requestStop();
-  else if (e.code === 'KeyP' || e.code === 'Escape') state === 'pause' ? resume() : pause();
+  else if (e.code === 'KeyP' || e.code === 'Escape') { if (state === 'tip') closeTip(); else state === 'pause' ? resume() : pause(); }
   else if (e.code === 'KeyM') $('mute').click();
 });
 addEventListener('keyup', e => {
@@ -2183,8 +2421,13 @@ cv.addEventListener('pointerdown', e => {
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (state === 'run' || state === 'end') { update(dt); hud(); }
+  if (state === 'run' || state === 'end') {
+    const effDt = (state === 'run' && MOBILE && PH.open) ? dt * MOB_SLOW : dt;
+    update(effDt); hud();
+    if (state === 'run' && !PH.open && tipQueue.length) openNextTip();
+  }
   else if (state === 'title' || state === 'intro') { S.time += dt; S.scroll += 30 * dt; if (state === 'intro') renderIntro(); }
+  else if (state === 'tip') { S.time += dt; renderTip(); }
   draw();
   requestAnimationFrame(frame);
 }
